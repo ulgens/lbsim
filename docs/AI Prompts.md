@@ -29,3 +29,4 @@ Steps:
 * Check 04 and validate it perfectly fits with the instructions.md file. Then, implement missing endpoints.
 
 * Revisit 05-dashboard.md and instructions.md, ensure that the plan perfectly fits the instructions. We will create the frontend using react. Make a small research about modern React UI libraries and find 3 alternatives with easy implementation / usage but relatively good looking results. Create an analysis/comparison as 05.1
+* Implement the dashboard following existing planning #5. Follow the mantine recommendations from plan #5.1. Make use "Mantine UI" if you think it can help to achieve cleaner code and more elegant look. Implement both dark and light modes.
