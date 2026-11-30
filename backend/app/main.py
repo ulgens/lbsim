@@ -2,6 +2,7 @@
 FastAPI application entrypoint.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -11,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
+from app.api.runs import router as runs_router
 from app.api.servers import router as servers_router
 from app.api.system import router as system_router
 from app.config import get_settings
@@ -25,6 +27,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     app.state.settings = settings
+    app.state.run_lock = asyncio.Lock()
     client = Redis.from_url(settings.redis_url, decode_responses=True)
     store = ServerStore(client)
     app.state.store = store
@@ -68,6 +71,7 @@ async def input_error_handler(_request: Request, exc: InputError) -> JSONRespons
 
 app.include_router(servers_router, prefix="/api")
 app.include_router(system_router, prefix="/api")
+app.include_router(runs_router, prefix="/api")
 
 
 @app.get("/api/health")

@@ -3,7 +3,7 @@ Deterministic load-balancer simulation engine (concurrent, even CPU split).
 """
 
 from app.errors import InputError
-from app.models import RequestSpec, RunEvent, Server, SimConfig
+from app.models import RequestSpec, RunEvent, RunSummary, Server, SimConfig
 from app.simulation.models import RunningRequest
 
 
@@ -126,3 +126,13 @@ class Simulator:
                 best_key = key
                 best_id = server_id
         return best_id
+
+
+def summarize(events: list[RunEvent]) -> RunSummary:
+    """Compute the run summary from emitted events."""
+    return RunSummary(
+        total_requests=sum(1 for event in events if event.event == "REQUEST_ARRIVED"),
+        started=sum(1 for event in events if event.event == "REQUEST_STARTED"),
+        finished=sum(1 for event in events if event.event == "REQUEST_FINISHED"),
+        dropped=sum(1 for event in events if event.event == "REQUEST_DROPPED"),
+    )
