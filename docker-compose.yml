@@ -47,6 +47,10 @@ services:
       context: ./frontend
     image: lbsim_frontend
     container_name: lbsim_frontend
+    environment:
+      - TERM=xterm-256color
+    working_dir: /app
+    command: npm run dev
     ports:
       - "${FRONTEND_HOST_PORT:-3000}:5173"
     volumes:
