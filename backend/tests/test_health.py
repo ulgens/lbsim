@@ -1,8 +1,7 @@
 import httpx
 import pytest
-from starlette import status
-
 from app.main import app
+from starlette import status
 
 
 @pytest.mark.anyio
