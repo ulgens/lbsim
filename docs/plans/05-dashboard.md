@@ -10,10 +10,10 @@
 
 - `frontend/src/types.ts` mirrors the step 2/4 API models (`Server`, `ServersResponse`, `RequestSpec`, `RunSummary`, `RunEvent`, `LatestRun`).
 - `frontend/src/api.ts` is a thin typed `fetch` wrapper with base `/api`, JSON parsing, and an `ApiError` carrying status + backend `detail`.
-- Components (plain CSS, no component library — visual polish is not evaluated):
+- Components (React component library — see `05.1-react-ui-library-options.md`):
   - `ServerTable.tsx` — lists id, CPU, memory, rate limit; Edit/Delete buttons per row; empty and loading states.
   - `ServerForm.tsx` — used for both add and edit; validates non-empty id and integer fields client-side, then calls `POST`/`PUT`; on success refreshes the table.
-  - `RunPanel.tsx` — "Run simulation" button, disabled while running; shows API errors; displays the summary from `GET /api/runs/latest` (total/started/finished/dropped, avg/p95/max wait).
+  - `RunPanel.tsx` — "Run simulation" button, disabled while running; shows API errors; displays the summary from `GET /api/runs/latest` (total/started/finished/dropped; wait percentiles follow the validator in step 6).
   - `TraceView.tsx` — paginated event table (`GET /runs/latest/events`), with simple filters by event type, request id, and server id applied to the current page.
   - `RequestsView.tsx` — optional read-only list from `GET /api/requests` to make queue behavior understandable.
 - `App.tsx` owns server list, latest run, loading/error state, and refresh callbacks; layout is a simple header + sections. Fetch `/servers` and `/runs/latest` on mount (treat 404 latest run as "no run yet", not an error).
