@@ -1,0 +1,52 @@
+name: "Tests"
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request: ~
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # renovate: datasource=python-version depName=python
+  PYTHON_VERSION: "3.15.2"
+  # renovate: datasource=pypi depName=uv
+  UV_VERSION: "0.13.10"
+
+jobs:
+  run-tests:
+    name: pytest
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv ${{ env.UV_VERSION }} & Python ${{ env.PYTHON_VERSION }}
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        with:
+          enable-cache: true
+          python-version: ${{ env.PYTHON_VERSION }}
+          version: ${{ env.UV_VERSION }}
+
+      - name: Install the dependencies
+        working-directory: ./backend
+        run: uv sync
+
+      - name: Verify lockfile is up to date
+        working-directory: ./backend
+        run: uv lock --check
+
+      - name: Run tests
+        working-directory: ./backend
+        run: uv run pytest

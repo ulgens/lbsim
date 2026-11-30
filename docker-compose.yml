@@ -1,0 +1,24 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    image: lbsim_backend
+    container_name: lbsim_backend
+    env_file: .env
+    environment:
+      - TERM=xterm-256color
+    working_dir: /code
+    command: fastapi run app/main.py --reload --host 0.0.0.0 --port 8000
+    ports:
+      - "${BACKEND_HOST_PORT:-8000}:8000"
+    volumes:
+      - ./backend:/code
+      - ./data:/code/data
+      - ./docs:/code/docs:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s

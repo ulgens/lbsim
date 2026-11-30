@@ -1,0 +1,7 @@
+[pytest]
+addopts = [
+    "-n", "auto",
+]
+testpaths = [
+    "tests",
+]
