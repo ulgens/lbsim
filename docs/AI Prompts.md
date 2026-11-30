@@ -20,3 +20,5 @@ Steps:
 
 * Revisit 04-backend-apis. Add /servers APIs. These APIs should use Redis as datastore, add Redis setup to the project with docker compose. Make sure Redis data is disk backed and not lost when restarted. Each endpoint should have tests enough to validate their functionality is intact, but keep them simple.
   * The project should check data/servers.json during startup, and create servers from that data if they are missing.
+
+* Revisit 02-domain-model-and-configuration. Implement if anything is still missing.

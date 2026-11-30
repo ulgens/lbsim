@@ -4,7 +4,7 @@
 
 **Depends on:** Step 1 (layout, containers, `data/` mount).
 
-**Outcome:** All later code uses validated types; dashboard edits to servers persist to the same file the engine reads.
+**Outcome:** All later code uses validated types; dashboard edits to servers persist to Redis (the engine's source of truth).
 
 ## Design
 
@@ -25,11 +25,10 @@ The provided schemas are kept **unchanged** — no validator update is required.
 
 `Settings` dataclass/Pydantic model built from the env vars listed in Step 1. It exposes resolved `Path`s (`servers_path`, `requests_path`, `run_path`, `run_meta_path`) and simulation constants. Settings are created once at startup and stored on `app.state.settings` so tests can override them with a temporary `data/` directory.
 
-### Storage (`backend/app/storage.py`)
+### Storage (`backend/app/redis_store.py`)
 
-- `ServerStore` owns `data/servers.json`: `load() -> ServersFile`, `list()`, `get(id)`, `create(payload)`, `update(id, payload)`, `delete(id)`.
-- All reads and read-modify-write cycles are guarded by a `threading.RLock`; writes use temp file in the same directory + `fsync` + `os.replace` so a crash cannot leave a half-written file.
-- `tick_seconds` is preserved on every write; JSON is written with `indent=2`, stable field order, and a trailing newline.
+- `ServerStore` is backed by Redis: servers are JSON values in a single hash (`servers`), with `list()`, `get(id)`, `create(payload)`, `update(id, payload)`, `delete(id)`, and `seed(servers)` for idempotent startup seeding.
+- Redis is provided by a `redis` service in `docker-compose.yml` with AOF persistence on a named volume, so server data is disk-backed and survives restarts.
 - Domain errors: `NotFoundError` (404), `ConflictError` for duplicate ids (409), `InputError` for bad values (422/400). Routers translate them in step 4.
 
 ### Input loading (`backend/app/loaders.py`)
@@ -41,7 +40,7 @@ The provided schemas are kept **unchanged** — no validator update is required.
 
 ## Implementation tasks
 
-1. Add `models.py`, `config.py`, `storage.py`, `loaders.py`, and an `errors.py` with the exception hierarchy.
+1. Add `models.py`, `config.py`, `redis_store.py`, `loaders.py`, and an `errors.py` with the exception hierarchy.
 2. Wire `Settings` into `main.py` via app lifespan/startup; add temporary smoke endpoints `GET /api/config`, `GET /api/servers`, `GET /api/requests` (fleshed out in step 4).
 3. Add unit tests for model validation, duplicate detection, CSV parsing, and atomic CRUD round-trips.
 4. Confirm the seeded `data/servers.json` and `data/requests.csv` load without errors inside the container.

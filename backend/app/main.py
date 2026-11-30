@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 
 from app.api.servers import router as servers_router
+from app.api.system import router as system_router
 from app.config import get_settings
 from app.errors import ConflictError, InputError, NotFoundError
 from app.loaders import load_servers_file
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    app.state.settings = settings
     client = Redis.from_url(settings.redis_url, decode_responses=True)
     store = ServerStore(client)
     app.state.store = store
@@ -65,6 +67,7 @@ async def input_error_handler(_request: Request, exc: InputError) -> JSONRespons
 
 
 app.include_router(servers_router, prefix="/api")
+app.include_router(system_router, prefix="/api")
 
 
 @app.get("/api/health")
