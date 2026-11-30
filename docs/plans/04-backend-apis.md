@@ -10,7 +10,7 @@
 
 | Method   | Path                                 | Purpose                                                                  | Notable responses                                |
 |----------|--------------------------------------|--------------------------------------------------------------------------|--------------------------------------------------|
-| `GET`    | `/health`                            | Liveness                                                                 | `200 {"status":"ok"}`                            |
+| `GET`    | `/health`                            | Liveness                                                                 | `200 {"status":"OK"}`                            |
 | `GET`    | `/config`                            | Tick/strategy info for UI (no host paths)                                | `200`                                            |
 | `GET`    | `/servers`                           | List servers (sorted by id)                                              | `200`                                            |
 | `POST`   | `/servers`                           | Create server                                                            | `201` created; `409` duplicate id; `422` invalid |
@@ -30,7 +30,7 @@ Validation is optional for step 4; step 6 may add `GET /runs/latest/validate` re
 - Store `Settings`, `ServerStore`, and an `asyncio.Lock` on `app.state` at startup; dependency functions (`get_settings`, `get_store`, `get_run_lock`) provide them to routes and can be overridden in tests.
 - `ServerStore` is backed by Redis: servers are JSON values in a single hash (`servers`), written through a `redis.asyncio.Redis` client. A `redis` service in `docker-compose.yml` provides it, with AOF persistence on a named volume so server data is disk-backed and survives restarts. `REDIS_URL` defaults to `redis://redis:6379/0`.
 - On startup the app reads `data/servers.json` (resolved from `DATA_DIR`/`SERVERS_FILE`) and seeds any servers that are missing from Redis; existing servers are left untouched, so the seed is idempotent.
-- `POST /runs` is synchronous from the caller's perspective (inputs are small). Acquire the run lock, invalidate caches, load servers + requests + config, call `Simulator.run`, write the trace atomically via `trace.write_trace`, write `run_meta.json`, then return the summary. A failed run leaves the previous `run.jsonl` intact.
+- `POST /runs` is synchronous from the caller's perspective (inputs are small). Acquire the run lock, load servers (from Redis) + requests + config, call `Simulator.run`, write the trace atomically via `trace.write_trace`, write `run_meta.json`, then return the summary. A failed run leaves the previous `run.jsonl` intact.
 - `run_meta.json` holds display-only metadata (`generated_at`, sha256 fingerprint of servers + requests + config, event count). Never put timestamps into `run.jsonl` — determinism depends on it.
 - Register exception handlers mapping `NotFoundError → 404`, `ConflictError → 409`, `InputError → 422` with a consistent `{"detail": "..."}` body.
 - Enable permissive CORS for local development; nginx keeps the browser on the same origin anyway.
@@ -54,6 +54,5 @@ Validation is optional for step 4; step 6 may add `GET /runs/latest/validate` re
 
 ## Risks / follow-ups
 
-- **Stale caches:** invalidate loader caches on any server mutation and before each run.
 - **Concurrent runs:** the lock serializes them; if runs grow large, move to a task queue with run ids (out of scope).
 - **Trace size:** full in-memory events are fine for the sample; streaming/pagination server-side can be added later.

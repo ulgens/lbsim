@@ -25,3 +25,5 @@ Steps:
 
 * Revisit step 03 docs. Revisit the instructions.md. Make sure there is no independent - irrelevant choices in the plan and everything follows the instructions.
 * Complete the implementation for #3
+
+* Check 04 and validate it perfectly fits with the instructions.md file. Then, implement missing endpoints.

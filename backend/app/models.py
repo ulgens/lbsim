@@ -77,3 +77,14 @@ class RunSummary(BaseModel):
     started: int
     finished: int
     dropped: int
+
+
+class RunMeta(BaseModel):
+    """Metadata for the latest run (stored in run_meta.json, never in run.jsonl)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    generated_at: str
+    fingerprint: str
+    event_count: int
+    summary: RunSummary
