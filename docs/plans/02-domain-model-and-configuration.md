@@ -15,7 +15,7 @@
 | `Server`      | `id: str`, `cpu_units_per_tick: int`, `mem_mb: int`, `rate_limit_per_sec: int`                   | non-empty id, positive CPU/mem, rate limit >= 1 (a 0 limit would make queued requests unstartable); `extra="forbid"` |
 | `ServersFile` | `tick_seconds: int`, `servers: list[Server]`                                                     | `tick_seconds == 1` for validator compatibility; unique server ids                                                   |
 | `RequestSpec` | `request_id: str`, `t: int`, `work_units: int`, `mem_mb: int`                                    | non-empty id, `t >= 0`, positive work/mem; aliases match CSV column names                                            |
-| `SimConfig`   | `tick_seconds: int = 1`, `max_ticks: int`, `strategy: Literal["fcfs-exclusive"]`                 | immutable/frozen; engine input only                                                                                  |
+| `SimConfig`   | `tick_seconds: int = 1`, `max_ticks: int`, `strategy: Literal["fcfs"]`                    | immutable/frozen; engine input only                                                                                  |
 | `RunEvent`    | `t: int`, `event: Literal[...]`, `request_id: str`, `server_id: str \| None`                     | field order fixed as `t, event, request_id, server_id` for readable, stable JSONL                                    |
 | `RunSummary`  | mirrors validator summary (`total_requests`, `started`, `finished`, `dropped`, wait percentiles) | reused from `validate_run.py` in step 6                                                                              |
 

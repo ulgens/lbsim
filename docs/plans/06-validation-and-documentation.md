@@ -18,7 +18,7 @@
 ## Tests (`backend/app/tests/`, pytest)
 
 - `test_engine_determinism.py` — two in-process runs byte-identical; subprocess runs with different `PYTHONHASHSEED` byte-identical; shuffled server order in input does not change decisions.
-- `test_engine_constraints.py` — rate limit never exceeded; memory-infeasible request dropped; no overlapping intervals per server; finish time equals `start + ceil(work/cpu)`; FIFO order by `(arrival_t, request_id)`; tie-break picks smallest id; `max_ticks` guard.
+- `test_engine_constraints.py` — rate limit never exceeded; memory-infeasible request dropped; no overlapping intervals per server; finish time follows the even-CPU-split model (remaining work reaches zero); FIFO order by `(arrival_t, request_id)`; tie-break picks fewest-running-then-id; `max_ticks` guard.
 - `test_loaders_store.py` — CSV/JSON validation, duplicate ids, atomic CRUD, cache invalidation.
 - `test_api.py` (TestClient with temp `DATA_DIR`) — CRUD status codes, no partial writes on bad input, run → latest → paginated events, repeated run overwrites the same file.
 - `test_validator_integration.py` — generated sample trace passes `validate_run.py`; a deliberately corrupted copy fails.
@@ -31,8 +31,8 @@
 1. Overview + architecture sketch (React → nginx `/api` proxy → FastAPI → file store → engine → `run.jsonl`).
 2. **How to run (Docker only):** `docker compose up --build`, open `http://localhost:3000`, click Run (or `curl -X POST http://localhost:3000/api/runs`); where inputs/trace live (`data/`); how to reset data; how to run tests and the validator with `docker compose exec`.
 3. API quick reference (table from step 4) and sample curl commands.
-4. Design decisions: `fcfs-exclusive` policy, FIFO queue, deterministic tie-breaks, per-tick phase order, drop policy, rate limiting as starts/tick, atomic writes, no DB, two-container stack.
-5. **Assumptions & trade-offs:** tick = 1 second; `tick_seconds` must be 1; one request per server at a time to satisfy the provided validator even though concurrency is allowed (with extension path via `SchedulingPolicy` and a validator update); unbounded queue until `max_ticks`; memory reserved for full duration; rate limit 0 rejected.
+4. Design decisions: FCFS queue with least-loaded server selection, deterministic tie-breaks, per-tick phase order, drop policy, rate limiting as starts/tick, atomic writes, Redis datastore.
+5. **Assumptions & trade-offs:** tick = 1 second; concurrent requests per server with even CPU split (per the assignment's execution model); integer-division CPU split (`cpu_units_per_tick // running_count`); unbounded queue until `max_ticks`; memory reserved for full duration; rate limit 0 rejected.
 6. Extension points: interchangeable policies, request upload endpoint, run history/versioning, metrics dashboard.
 7. AI usage: short summary linking `docs/AI Notes.md`.
 
@@ -55,6 +55,6 @@
 
 ## Risks / follow-ups
 
-- **Validator mismatch with concurrency:** explicitly documented; do not change `../../validate_run.py` unless the schema changes.
+- **CPU-split rounding:** `cpu_units_per_tick // running_count` drops the remainder each tick; documented as an assumption. Revisit if the validator requires exact fractional accounting.
 - **Committed generated file:** `data/run.jsonl` is both an example and a runtime artifact; re-generate it after any engine change.
 - Keep documentation in sync if endpoints or defaults change in earlier steps.
