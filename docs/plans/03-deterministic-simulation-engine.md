@@ -8,6 +8,8 @@
 
 ## Execution model (follows the assignment)
 
+> The sample trace serializes requests, but the instructions' "Execution Model" (§4) specifies concurrency. See `03.1-samples-vs-instructions.md` for the decision to follow the instructions.
+
 The engine implements the assignment's "Execution Model" section directly:
 
 - A server may run multiple requests concurrently, subject to: total reserved memory ≤ `mem_mb`, per-tick CPU allocation ≤ `cpu_units_per_tick`, and starts per tick ≤ `rate_limit_per_sec`.
