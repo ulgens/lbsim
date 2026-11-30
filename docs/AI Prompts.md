@@ -17,3 +17,6 @@ Steps:
   * Check https://github.com/ulgens/django-blasphemy/blob/main/docker-compose.yml and make use of the same code volume mount setup.
   * Make sure Dockerfile uses "fastapi run" with hot reload enabled and add a note about it's not prod ready.
   * Remove ./data and ./docs entries from compose, they already accessible under /code
+
+* Revisit 04-backend-apis. Add /servers APIs. These APIs should use Redis as datastore, add Redis setup to the project with docker compose. Make sure Redis data is disk backed and not lost when restarted. Each endpoint should have tests enough to validate their functionality is intact, but keep them simple.
+  * The project should check data/servers.json during startup, and create servers from that data if they are missing.
