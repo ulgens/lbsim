@@ -31,3 +31,4 @@ Steps:
 * Revisit 05-dashboard.md and instructions.md, ensure that the plan perfectly fits the instructions. We will create the frontend using react. Make a small research about modern React UI libraries and find 3 alternatives with easy implementation / usage but relatively good looking results. Create an analysis/comparison as 05.1
 * Implement the dashboard following existing planning #5. Follow the mantine recommendations from plan #5.1. Make use "Mantine UI" if you think it can help to achieve cleaner code and more elegant look. Implement both dark and light modes.
   * Make sure package.json and Dockerfile has the latest and pinned dependencies.
+  * No need for nginx in frontend Dockerfile. Make sure the setup is optimized for development and supports hot code reload.
