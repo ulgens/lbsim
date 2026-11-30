@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LBSim Dashboard</title>
+    <script>
+      // Prevent a flash of the wrong color scheme before React mounts.
+      try {
+        const value = localStorage.getItem("mantine-color-scheme-value");
+        if (value === "light" || value === "dark") {
+          document.documentElement.setAttribute("data-mantine-color-scheme", value);
+        }
+      } catch (e) {
+        /* localStorage unavailable */
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
