@@ -32,3 +32,4 @@ Steps:
 * Implement the dashboard following existing planning #5. Follow the mantine recommendations from plan #5.1. Make use "Mantine UI" if you think it can help to achieve cleaner code and more elegant look. Implement both dark and light modes.
   * Make sure package.json and Dockerfile has the latest and pinned dependencies.
   * No need for nginx in frontend Dockerfile. Make sure the setup is optimized for development and supports hot code reload.
+  * Ensure that frontend's docker setup follows the practices from backend's, in terms of volumes, code mount, startup command, how the package - lock file is mounted etc.
