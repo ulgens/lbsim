@@ -22,3 +22,5 @@ Steps:
   * The project should check data/servers.json during startup, and create servers from that data if they are missing.
 
 * Revisit 02-domain-model-and-configuration. Implement if anything is still missing.
+
+* Revisit step 03 docs. Revisit the instructions.md. Make sure there is no independent - irrelevant choices in the plan and everything follows the instructions.
