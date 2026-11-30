@@ -24,3 +24,4 @@ Steps:
 * Revisit 02-domain-model-and-configuration. Implement if anything is still missing.
 
 * Revisit step 03 docs. Revisit the instructions.md. Make sure there is no independent - irrelevant choices in the plan and everything follows the instructions.
+* Complete the implementation for #3
