@@ -1,0 +1,19 @@
+Using OpenCode with Docker SBX.
+
+Steps:
+
+* Check the PDF file with instructions, export them to a Markdown file. Protect the document structure.
+* Check the exported instructions, summarize what is needed.
+  * Export the summary into a Markdown file.
+* Draw up an implementation plan. Keep it short and to the point. No need for detailed explanation on each item, focus on the bigger picture. Export to "Plan.md".
+* Can we use streamlit or a similar Python framework to handle frontend needs without creating a new Javascript based project? Analyze the pros and cons, list the options as plans/01.1
+  * Create two very simple projects / webpages to demonstrate how what we need would be implemented in streamlit and nicegui.
+    * Make sure the demo projects are using uv and latest related Python tooling properly. Pin the demo dependencies to their current latest.
+    * Any chance to have more modern-looking demos? These are functional, but they look so plain. We don't need fancy interactions, but we need at least a basic concept of a dashboard.
+
+* Keep the main project setup from 01-project-setup.md but we will need to improve/update Python tooling details and enrich the docker compose setup. Use https://github.com/ulgens/python-anything/ for backend project setup, use https://github.com/ulgens/django-blasphemy/ for docker setup. Update "01-project-setup.md" accordingly, do not implement yet.
+* Start implementing the basic project setup for the backend FastAPI component. Use the details from "01-project-setup". No working endpoint except health check is needed, but I need to be able to run and validate Docker and CI setups.
+  * Update the 01-project-setup and implementation to use Python==3.15.*
+  * Check https://github.com/ulgens/django-blasphemy/blob/main/docker-compose.yml and make use of the same code volume mount setup.
+  * Make sure Dockerfile uses "fastapi run" with hot reload enabled and add a note about it's not prod ready.
+  * Remove ./data and ./docs entries from compose, they already accessible under /code
