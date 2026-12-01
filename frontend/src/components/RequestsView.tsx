@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Stack, Table, Text } from "@mantine/core";
+import { Table, Text } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 
 import { api, errorMessage } from "../api";
+import { CollapsibleSection } from "./CollapsibleSection";
 import type { RequestSpec } from "../types";
 
 export function RequestsView() {
@@ -27,11 +28,7 @@ export function RequestsView() {
   }, []);
 
   return (
-    <Stack gap="xs">
-      <Text fw={600} size="lg">
-        Requests
-      </Text>
-
+    <CollapsibleSection title="Requests">
       <Table striped highlightOnHover withTableBorder>
         <Table.Thead>
           <Table.Tr>
@@ -66,6 +63,6 @@ export function RequestsView() {
           )}
         </Table.Tbody>
       </Table>
-    </Stack>
+    </CollapsibleSection>
   );
 }

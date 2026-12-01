@@ -16,6 +16,7 @@ import { RequestsView } from "./components/RequestsView";
 import { RunPanel } from "./components/RunPanel";
 import { ServerForm } from "./components/ServerForm";
 import { ServerTable } from "./components/ServerTable";
+import { TimelineView } from "./components/TimelineView";
 import { TraceView } from "./components/TraceView";
 import type { RunMeta, Server } from "./types";
 
@@ -89,6 +90,7 @@ export default function App() {
               onEdit={openEdit}
               onChanged={loadServers}
             />
+            <TimelineView latestRun={latestRun} servers={servers} />
             <TraceView latestRun={latestRun} />
             <RequestsView />
           </Stack>

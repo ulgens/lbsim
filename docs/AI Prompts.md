@@ -39,3 +39,8 @@ Steps:
 * Add a new workflow for frontend tests and implement the tests necessary to cover basic frontend functionality.
 
 * Revisit plan #6, ensure it's up to date, then proceed with it.
+
+* Create a plan for bonus step "Simulation visualization UI"
+  * Continue with the implementation.
+  * When I'm browsing the timeline, there is no way to see the current system resources - usage of given server.
+    * Ensure the ticks on the timeline sider visually aligns with the timeline visualization.
