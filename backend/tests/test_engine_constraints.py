@@ -1,5 +1,5 @@
 """
-Constraint and correctness tests for the simulation engine (concurrent, even CPU split).
+Constraint and correctness tests for the simulation engine (fcfs-exclusive).
 """
 
 import pytest
@@ -38,34 +38,17 @@ def test_reference_trace():
         (0, "REQUEST_STARTED", "r1", "s1"),
         (0, "REQUEST_STARTED", "r2", "s2"),
         (1, "REQUEST_ARRIVED", "r3", None),
-        (1, "REQUEST_STARTED", "r3", "s1"),
         (2, "REQUEST_ARRIVED", "r4", None),
+        (2, "REQUEST_FINISHED", "r1", "s1"),
         (2, "REQUEST_FINISHED", "r2", "s2"),
+        (2, "REQUEST_STARTED", "r3", "s1"),
         (2, "REQUEST_STARTED", "r4", "s2"),
-        (3, "REQUEST_FINISHED", "r1", "s1"),
         (3, "REQUEST_FINISHED", "r4", "s2"),
         (4, "REQUEST_FINISHED", "r3", "s1"),
     ]
 
 
-def test_concurrent_execution_splits_cpu():
-    servers = [Server(id="s1", cpu_units_per_tick=10, mem_mb=1000, rate_limit_per_sec=10)]
-    requests = [
-        RequestSpec(request_id="r1", t=0, work_units=20, mem_mb=100),
-        RequestSpec(request_id="r2", t=0, work_units=10, mem_mb=100),
-    ]
-
-    events = run(servers, requests)
-
-    starts = [event.t for event in events if event.event == "REQUEST_STARTED"]
-    assert starts == [0, 0]  # both run concurrently on s1
-
-    finishes = {e.request_id: e.t for e in events if e.event == "REQUEST_FINISHED"}
-    # With CPU split evenly (5 each while both run), r2 (10) finishes before r1 (20).
-    assert finishes == {"r1": 3, "r2": 2}
-
-
-def test_single_request_finish_time():
+def test_finish_time_is_start_plus_ceil():
     servers = [Server(id="s1", cpu_units_per_tick=10, mem_mb=1024, rate_limit_per_sec=2)]
     requests = [RequestSpec(request_id="r1", t=0, work_units=25, mem_mb=200)]
 
@@ -73,6 +56,19 @@ def test_single_request_finish_time():
 
     finish = next(e for e in events if e.event == "REQUEST_FINISHED")
     assert finish.t == 3  # start 0 + ceil(25 / 10) = 3
+
+
+def test_no_overlap_serializes_requests():
+    servers = [Server(id="s1", cpu_units_per_tick=10, mem_mb=1000, rate_limit_per_sec=10)]
+    requests = [
+        RequestSpec(request_id="r1", t=0, work_units=20, mem_mb=100),  # 2 ticks
+        RequestSpec(request_id="r2", t=0, work_units=10, mem_mb=100),  # queues behind r1
+    ]
+
+    events = run(servers, requests)
+
+    starts = [e.t for e in events if e.event == "REQUEST_STARTED" and e.request_id == "r2"]
+    assert starts == [2]  # r2 waits for r1 to finish
 
 
 def test_memory_infeasible_request_dropped():

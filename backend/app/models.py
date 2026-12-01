@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Strategy = Literal["fcfs"]
+Strategy = Literal["fcfs-exclusive"]
 
 
 class Server(BaseModel):
@@ -54,7 +54,7 @@ class SimConfig(BaseModel):
 
     tick_seconds: int = Field(default=1, gt=0)
     max_ticks: int = Field(gt=0)
-    strategy: Strategy = "fcfs"
+    strategy: Strategy = "fcfs-exclusive"
 
 
 class RunEvent(BaseModel):

@@ -64,8 +64,8 @@ All endpoints are under `/api`:
 
 ## Design decisions
 
-- **Scheduling** — first-come-first-served queue; each request is placed on the **least-loaded** eligible server (fewest running requests, then smallest `id`).
-- **Execution model** — a server runs **multiple requests concurrently**, splitting `cpu_units_per_tick` evenly across them (`cpu // running_count`, integer floor). A request finishes when its remaining work reaches zero.
+- **Scheduling** — first-come-first-served (`fcfs-exclusive`): each request is placed on the **smallest-id free** eligible server, one request per server at a time.
+- **Execution model** — a server runs **at most one request at a time**; it receives the full `cpu_units_per_tick`, so its duration is `ceil(work_units / cpu_units_per_tick)` ticks.
 - **Rate limiting** — enforced as *at most* `rate_limit_per_sec` `REQUEST_STARTED` events per server per tick.
 - **Memory** — reserved for a request's full duration; a request never starts unless its `mem_mb` fits in free memory.
 - **Determinism** — sorted iteration at every decision point, integer arithmetic only, and no timestamps/randomness in `run.jsonl`. Re-running overwrites the trace atomically and identically.
@@ -74,8 +74,7 @@ All endpoints are under `/api`:
 ## Assumptions & trade-offs
 
 - **Tick = 1 second** (per the assignment).
-- **CPU-split rounding:** `cpu_units_per_tick // running_count` drops the remainder each tick — a documented rounding assumption.
-- **Concurrent model vs. the sample trace:** the instructions' "Execution Model" (§4) specifies concurrent, even-split execution, while the provided sample trace serializes requests. This project follows the instructions (concurrent); see [`docs/plans/03.1-samples-vs-instructions.md`](docs/plans/03.1-samples-vs-instructions.md).
+- **Exclusive execution (`fcfs-exclusive`)** — one request per server at a time, matching the provided `validate_run.py` (which checks `finish = start + ceil(work/cpu)` and forbids overlapping runs) and the sample trace. §4's concurrency is permissive ("may"), so this is compliant; see [`docs/plans/03.1-samples-vs-instructions.md`](docs/plans/03.1-samples-vs-instructions.md).
 - **Unbounded queue** — requests that cannot start immediately are queued (only memory-infeasible requests are dropped), bounded by `MAX_TICKS`.
 - **No request runs on multiple servers simultaneously** — a request is assigned to exactly one server.
 

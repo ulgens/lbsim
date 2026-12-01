@@ -37,3 +37,5 @@ Steps:
 * Follow the expectations in the instructions.md and build a root level README.md. Find a copy left - public domain sepia / monotone image drawing of a jungler and use it as hero image in the root readme.
 
 * Add a new workflow for frontend tests and implement the tests necessary to cover basic frontend functionality.
+
+* Revisit plan #6, ensure it's up to date, then proceed with it.

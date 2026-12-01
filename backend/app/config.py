@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     run_meta_file: str = "run_meta.json"
     tick_seconds: int = 1
     max_ticks: int = 100000
-    strategy: Strategy = "fcfs"
+    strategy: Strategy = "fcfs-exclusive"
 
     @property
     def servers_path(self) -> Path:
