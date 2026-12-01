@@ -35,3 +35,5 @@ Steps:
   * Ensure that frontend's docker setup follows the practices from backend's, in terms of volumes, code mount, startup command, how the package - lock file is mounted etc.
 
 * Follow the expectations in the instructions.md and build a root level README.md. Find a copy left - public domain sepia / monotone image drawing of a jungler and use it as hero image in the root readme.
+
+* Add a new workflow for frontend tests and implement the tests necessary to cover basic frontend functionality.

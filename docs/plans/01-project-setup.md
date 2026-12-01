@@ -48,8 +48,9 @@
 │       └── App.tsx              # placeholder that fetches /api/health
 ├── .github/
 │   └── workflows/
-│       ├── git-hooks.yml        # runs prek --all-files (python-anything style)
-│       └── tests.yml            # uv sync + pytest via astral-sh/setup-uv
+│       ├── backend-tests.yml    # uv sync + pytest via astral-sh/setup-uv
+│       ├── frontend-tests.yml   # npm ci + vitest via actions/setup-node
+│       └── git-hooks.yml        # runs prek --all-files (python-anything style)
 └── docs/
     ├── validate_run.py          # provided, mounted read-only
     └── plans/                   # these design documents
@@ -63,7 +64,7 @@
 - **Type checking (optional):** [ty](https://github.com/astral-sh/ty) for static type checking; enable if the team wants it (off by default).
 - **Git hooks:** [prek](https://github.com/j178/prek) (the modern pre-commit wrapper used by both references) driven by a standard `.pre-commit-config.yaml`, running ruff check/format, `pyproject-fmt`, `yamlfmt`, workflow schema checks, and standard hygiene hooks (trailing whitespace, merge-conflict, private-key, end-of-file).
 - **Testing:** `pytest` with `pytest-xdist` (parallel) and `pytest-randomly`; a `pytest.toml` (or `[tool.pytest.ini_options]`) sets `testpaths = ["tests"]`.
-- **CI (GitHub Actions):** two workflows copied from python-anything — `tests.yml` (checkout → `astral-sh/setup-uv` → `uv sync` → `uv run pytest`) and `git-hooks.yml` (`prek run --all-files`). Renovate + Codecov are optional and can be added later.
+- **CI (GitHub Actions):** three workflows — `backend-tests.yml` (checkout → `astral-sh/setup-uv` → `uv sync` → `uv run pytest`), `frontend-tests.yml` (checkout → `actions/setup-node` → `npm ci` → `npm run test`), and `git-hooks.yml` (`prek run --all-files`). Renovate + Codecov are optional and can be added later.
 - **Editor config:** `.editorconfig` with LF, final newline, 4-space indent for Python, and no trailing-whitespace trim for Markdown.
 
 ## Design decisions
