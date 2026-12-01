@@ -44,3 +44,8 @@ Steps:
   * Continue with the implementation.
   * When I'm browsing the timeline, there is no way to see the current system resources - usage of given server.
     * Ensure the ticks on the timeline sider visually aligns with the timeline visualization.
+* Add a history page and list past runs. If needed, store an additional copy of the run on the disk with a timestamped so data will persist.
+  * Run history should include timeline visualization too.
+    * Server resource view in history details is missing
+  * Make sure history page and each history record has its own unique url
+    * Use UUID7 as run ID instead of the current timestamp approach

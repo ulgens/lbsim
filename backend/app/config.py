@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     requests_file: str = "requests.csv"
     run_file: str = "run.jsonl"
     run_meta_file: str = "run_meta.json"
+    runs_dir: str = "runs"
     tick_seconds: int = 1
     max_ticks: int = 100000
     strategy: Strategy = "fcfs-exclusive"
@@ -36,6 +37,10 @@ class Settings(BaseSettings):
     @property
     def run_meta_path(self) -> Path:
         return self.data_dir / self.run_meta_file
+
+    @property
+    def runs_path(self) -> Path:
+        return self.data_dir / self.runs_dir
 
 
 @lru_cache

@@ -5,6 +5,7 @@ import {
   Container,
   Group,
   Stack,
+  Tabs,
   Title,
   useComputedColorScheme,
   useMantineColorScheme,
@@ -12,12 +13,14 @@ import {
 import { IconMoon, IconSun } from "@tabler/icons-react";
 
 import { api } from "./api";
+import { HistoryView } from "./components/HistoryView";
 import { RequestsView } from "./components/RequestsView";
 import { RunPanel } from "./components/RunPanel";
 import { ServerForm } from "./components/ServerForm";
 import { ServerTable } from "./components/ServerTable";
 import { TimelineView } from "./components/TimelineView";
 import { TraceView } from "./components/TraceView";
+import { usePath } from "./router";
 import type { RunMeta, Server } from "./types";
 
 export default function App() {
@@ -29,6 +32,15 @@ export default function App() {
   const [latestRun, setLatestRun] = useState<RunMeta | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Server | null>(null);
+
+  const { path, navigate } = usePath();
+  const segments = path.split("/").filter(Boolean);
+  const isHistory = segments[0] === "history";
+  const activeTab = isHistory ? "history" : "dashboard";
+  const selectedRunId = isHistory && segments[1] ? segments[1] : null;
+
+  const navigateTab = (tab: string) => navigate(tab === "history" ? "/history" : "/");
+  const openRun = (id: string) => navigate(`/history/${id}`);
 
   const loadServers = useCallback(async () => {
     setServersLoading(true);
@@ -81,19 +93,36 @@ export default function App() {
 
       <AppShell.Main>
         <Container size="lg">
-          <Stack gap="md">
-            <RunPanel latestRun={latestRun} onRun={loadLatestRun} />
-            <ServerTable
-              servers={servers}
-              loading={serversLoading}
-              onCreate={openCreate}
-              onEdit={openEdit}
-              onChanged={loadServers}
-            />
-            <TimelineView latestRun={latestRun} servers={servers} />
-            <TraceView latestRun={latestRun} />
-            <RequestsView />
-          </Stack>
+          <Tabs value={activeTab}>
+            <Tabs.List>
+              <Tabs.Tab value="dashboard" onClick={() => navigateTab("dashboard")}>
+                Dashboard
+              </Tabs.Tab>
+              <Tabs.Tab value="history" onClick={() => navigateTab("history")}>
+                History
+              </Tabs.Tab>
+            </Tabs.List>
+
+            <Tabs.Panel value="dashboard" pt="md">
+              <Stack gap="md">
+                <RunPanel latestRun={latestRun} onRun={loadLatestRun} />
+                <ServerTable
+                  servers={servers}
+                  loading={serversLoading}
+                  onCreate={openCreate}
+                  onEdit={openEdit}
+                  onChanged={loadServers}
+                />
+                <TimelineView latestRun={latestRun} servers={servers} />
+                <TraceView latestRun={latestRun} />
+                <RequestsView />
+              </Stack>
+            </Tabs.Panel>
+
+            <Tabs.Panel value="history" pt="md">
+              <HistoryView selectedRunId={selectedRunId} onSelectRun={openRun} />
+            </Tabs.Panel>
+          </Tabs>
         </Container>
       </AppShell.Main>
 

@@ -88,3 +88,15 @@ class RunMeta(BaseModel):
     fingerprint: str
     event_count: int
     summary: RunSummary
+
+
+class RunRecord(BaseModel):
+    """A persisted historical run: the RunMeta fields plus a unique UUIDv7 id."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    generated_at: str
+    fingerprint: str
+    event_count: int
+    summary: RunSummary

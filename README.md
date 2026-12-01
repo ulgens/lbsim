@@ -12,7 +12,8 @@ A **deterministic load-balancer simulator** that distributes incoming requests a
 
 - **Simulation engine** — tick-based (1 tick = 1 second), assigns requests to servers, and emits a lifecycle trace (`REQUEST_ARRIVED`, `REQUEST_STARTED`, `REQUEST_FINISHED`, `REQUEST_DROPPED`).
 - **Deterministic** — identical `servers.json` + `requests.csv` + configuration always produce a byte-identical `run.jsonl`; tie-breaking is explicit and documented.
-- **Dashboard** — view, add, edit, and delete servers; trigger runs; inspect the summary and paginated event trace. Dark and light modes.
+- **Dashboard** — view, add, edit, and delete servers; trigger runs; inspect the summary, timeline, and paginated event trace. Dark and light modes.
+- **History** — every run is kept, and the History page lists them with each run's own timeline and event trace. The History page lives at `/history`, and each run has its own shareable URL at `/history/<id>`.
 - **Fully Dockerized** — everything runs with a single `docker compose up`.
 
 ## Quick start (Docker only)
@@ -57,10 +58,16 @@ All endpoints are under `/api`:
 | `PUT`    | `/servers/{id}`                      | Replace a server (`200` / `404` / `422`)                      |
 | `DELETE` | `/servers/{id}`                      | Delete a server (`204` / `404`)                               |
 | `GET`    | `/requests`                          | Parsed, sorted requests (read-only)                           |
-| `POST`   | `/runs`                              | Run the simulation and overwrite `run.jsonl`                  |
+| `POST`   | `/runs`                              | Run the simulation, overwrite `run.jsonl`, and persist history |
 | `GET`    | `/runs/latest`                       | Latest run summary, event count, timestamp, input fingerprint |
 | `GET`    | `/runs/latest/events?limit=&offset=` | Paginated trace rows                                          |
 | `GET`    | `/runs/latest/download`              | Raw `run.jsonl` as an attachment                              |
+| `GET`    | `/runs`                              | List all persisted runs, newest first                         |
+| `GET`    | `/runs/{id}`                         | A single persisted run's metadata                             |
+| `GET`    | `/runs/{id}/events?limit=&offset=`   | Paginated trace rows for a persisted run                      |
+| `GET`    | `/runs/{id}/download`                | A persisted run's raw trace as an attachment                  |
+| `GET`    | `/runs/{id}/servers`                 | Server snapshot used for a persisted run                      |
+| `GET`    | `/runs/{id}/requests`                | Request snapshot used for a persisted run                     |
 
 ## Design decisions
 
@@ -70,6 +77,7 @@ All endpoints are under `/api`:
 - **Memory** — reserved for a request's full duration; a request never starts unless its `mem_mb` fits in free memory.
 - **Determinism** — sorted iteration at every decision point, integer arithmetic only, and no timestamps/randomness in `run.jsonl`. Re-running overwrites the trace atomically and identically.
 - **Persistence** — servers live in Redis with AOF on a named volume, so edits survive restarts; on startup missing servers are seeded idempotently from `data/servers.json`.
+- **Run history** — every run is also written to `data/runs/<uuid7-id>/` (trace + metadata + input snapshot), so past runs survive restarts and are listed on the dashboard's History page with their own timeline, resource view, and trace; the top-level `run.jsonl`/`run_meta.json` still hold only the latest run.
 
 ## Assumptions & trade-offs
 
@@ -100,11 +108,13 @@ This project was built with OpenCode (a Docker-sandboxed coding agent). Prompts,
 │       ├── simulation/      # engine, trace writer
 │       ├── models.py        # pydantic domain models
 │       ├── redis_store.py   # Redis-backed ServerStore
+│       ├── run_store.py     # disk-backed run history
 │       └── loaders.py       # CSV/config loading
 ├── frontend/                # React + Mantine dashboard
 │   └── src/
-│       ├── components/      # ServerTable, ServerForm, RunPanel, TraceView, RequestsView
+│       ├── components/      # ServerTable, ServerForm, RunPanel, TimelineChart, TraceView, RequestsView, HistoryView
 │       ├── api.ts           # typed fetch wrapper
+│       ├── router.ts        # History-API based URL routing
 │       └── types.ts         # API types
 ├── data/                    # shared inputs and generated run.jsonl
 ├── docs/                    # instructions, plans, sample data, hero image

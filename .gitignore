@@ -225,3 +225,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Generated run history (each run is persisted under a timestamped directory)
+data/runs/
