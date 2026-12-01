@@ -74,6 +74,35 @@ def test_concurrent_execution_shares_cpu_evenly():
     assert finishes["r1"] == 3  # 20 work: 5+5 while shared, then full 10 after r2 leaves
 
 
+def test_concurrency_limit_caps_concurrent_requests():
+    # cpu_units_per_tick = 2 caps the server at 2 concurrent requests.
+    servers = [Server(id="s1", cpu_units_per_tick=2, mem_mb=1000, rate_limit_per_sec=10)]
+    requests = [
+        RequestSpec(request_id="r1", t=0, work_units=4, mem_mb=100),
+        RequestSpec(request_id="r2", t=0, work_units=4, mem_mb=100),
+        RequestSpec(request_id="r3", t=0, work_units=4, mem_mb=100),
+    ]
+
+    events = run(servers, requests)
+
+    starts = {e.request_id: e.t for e in events if e.event == "REQUEST_STARTED"}
+    assert starts == {"r1": 0, "r2": 0, "r3": 4}  # r3 waits for a free cpu slot
+
+
+def test_tie_break_prefers_smallest_server_id():
+    # Two identical servers: the smallest id (s1) wins every placement.
+    servers = [
+        Server(id="s1", cpu_units_per_tick=10, mem_mb=1000, rate_limit_per_sec=5),
+        Server(id="s2", cpu_units_per_tick=10, mem_mb=1000, rate_limit_per_sec=5),
+    ]
+    requests = [RequestSpec(request_id="r1", t=0, work_units=10, mem_mb=100)]
+
+    events = run(servers, requests)
+
+    started = next(e for e in events if e.event == "REQUEST_STARTED")
+    assert started.server_id == "s1"
+
+
 def test_memory_infeasible_request_dropped():
     servers = [Server(id="s1", cpu_units_per_tick=10, mem_mb=100, rate_limit_per_sec=1)]
     requests = [
