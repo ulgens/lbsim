@@ -38,13 +38,13 @@ def test_reference_trace():
         (0, "REQUEST_STARTED", "r1", "s1"),
         (0, "REQUEST_STARTED", "r2", "s1"),
         (1, "REQUEST_ARRIVED", "r3", None),
-        (1, "REQUEST_STARTED", "r3", "s1"),
+        (1, "REQUEST_STARTED", "r3", "s2"),
         (2, "REQUEST_ARRIVED", "r4", None),
+        (2, "REQUEST_FINISHED", "r2", "s1"),
         (2, "REQUEST_STARTED", "r4", "s1"),
-        (3, "REQUEST_FINISHED", "r2", "s1"),
-        (4, "REQUEST_FINISHED", "r4", "s1"),
-        (5, "REQUEST_FINISHED", "r1", "s1"),
-        (6, "REQUEST_FINISHED", "r3", "s1"),
+        (3, "REQUEST_FINISHED", "r4", "s1"),
+        (4, "REQUEST_FINISHED", "r1", "s1"),
+        (4, "REQUEST_FINISHED", "r3", "s2"),
     ]
 
 
@@ -75,7 +75,7 @@ def test_concurrent_execution_shares_cpu_evenly():
 
 
 def test_concurrency_limit_caps_concurrent_requests():
-    # cpu_units_per_tick = 2 caps the server at 2 concurrent requests.
+    # min(cpu=2, rate_limit=10) = 2 caps the server at 2 concurrent requests.
     servers = [Server(id="s1", cpu_units_per_tick=2, mem_mb=1000, rate_limit_per_sec=10)]
     requests = [
         RequestSpec(request_id="r1", t=0, work_units=4, mem_mb=100),
@@ -87,6 +87,21 @@ def test_concurrency_limit_caps_concurrent_requests():
 
     starts = {e.request_id: e.t for e in events if e.event == "REQUEST_STARTED"}
     assert starts == {"r1": 0, "r2": 0, "r3": 4}  # r3 waits for a free cpu slot
+
+
+def test_concurrency_limit_respects_rate_limit():
+    # min(cpu=10, rate_limit=2) = 2: the rate limit caps concurrency, not just starts.
+    servers = [Server(id="s1", cpu_units_per_tick=10, mem_mb=1000, rate_limit_per_sec=2)]
+    requests = [
+        RequestSpec(request_id="r1", t=0, work_units=4, mem_mb=100),
+        RequestSpec(request_id="r2", t=0, work_units=4, mem_mb=100),
+        RequestSpec(request_id="r3", t=0, work_units=4, mem_mb=100),
+    ]
+
+    events = run(servers, requests)
+
+    starts = {e.request_id: e.t for e in events if e.event == "REQUEST_STARTED"}
+    assert starts == {"r1": 0, "r2": 0, "r3": 1}  # r3 waits: only 2 can run at once despite cpu=10
 
 
 def test_tie_break_prefers_smallest_server_id():

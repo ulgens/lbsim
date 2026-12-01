@@ -150,10 +150,11 @@ def _check_concurrent_resources(
             if et == "REQUEST_STARTED" and rid in requests and sid in servers:
                 req = requests[rid]
                 srv = servers[sid]
-                if len(running[sid]) >= srv.cpu_units_per_tick:
+                if len(running[sid]) >= min(srv.cpu_units_per_tick, srv.rate_limit_per_sec):
                     add_error(
                         f"Concurrency limit exceeded on server '{sid}' at tick {tick}: "
-                        f"{len(running[sid])} running >= cpu_units_per_tick {srv.cpu_units_per_tick}"
+                        f"{len(running[sid])} running >= limit "
+                        f"min(cpu_units_per_tick={srv.cpu_units_per_tick}, rate_limit_per_sec={srv.rate_limit_per_sec})"
                     )
                 if reserved_mem[sid] + req.mem_mb > srv.mem_mb:
                     add_error(

@@ -20,7 +20,7 @@ export function ResourcesPanel({ tick, usage }: Props) {
             <Table.Th>Server</Table.Th>
             <Table.Th>CPU</Table.Th>
             <Table.Th w={220}>Memory</Table.Th>
-            <Table.Th>Rate limit</Table.Th>
+            <Table.Th>Requests</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -29,6 +29,8 @@ export function ResourcesPanel({ tick, usage }: Props) {
             // The engine allocates the full cpu_units_per_tick whenever at least
             // one request runs (even split), so the busy total is all-or-nothing.
             const cpuUsed = running > 0 ? server.cpu_units_per_tick : 0;
+            // Concurrency limit: min(cpu_units_per_tick, rate_limit_per_sec).
+            const concurrencyLimit = Math.min(server.cpu_units_per_tick, server.rate_limit_per_sec);
             const memPercent =
               server.mem_total_mb > 0
                 ? Math.min(100, Math.round((server.mem_used_mb / server.mem_total_mb) * 100))
@@ -72,7 +74,7 @@ export function ResourcesPanel({ tick, usage }: Props) {
                 </Table.Td>
                 <Table.Td>
                   <Text size="xs">
-                    {running} / {server.rate_limit_per_sec} requests
+                    {running} / {concurrencyLimit} requests
                   </Text>
                 </Table.Td>
               </Table.Tr>
