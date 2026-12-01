@@ -57,7 +57,7 @@ def test_request_spec_rejects_negative_tick():
 
 def test_sim_config_is_frozen():
     config = SimConfig(tick_seconds=1, max_ticks=100)
-    assert config.strategy == "fcfs"
+    assert config.strategy == "fcfs-exclusive"
     with pytest.raises(ValidationError):
         config.max_ticks = 200
 

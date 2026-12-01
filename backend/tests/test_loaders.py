@@ -41,4 +41,4 @@ def test_load_config():
     assert isinstance(config, SimConfig)
     assert config.max_ticks == 500
     assert config.tick_seconds == 1
-    assert config.strategy == "fcfs"
+    assert config.strategy == "fcfs-exclusive"
