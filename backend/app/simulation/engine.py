@@ -1,9 +1,9 @@
 """
 Deterministic load-balancer simulation engine (FIFO queue + concurrent, even-CPU-split execution).
 
-A server may run up to `cpu_units_per_tick` requests concurrently (the
-concurrency limit), splitting its CPU evenly so every running request gets at
-least one unit per tick.
+A server may run up to `min(cpu_units_per_tick, rate_limit_per_sec)` requests
+concurrently (the concurrency limit), splitting its CPU evenly so every running
+request gets at least one unit per tick.
 """
 
 from app.errors import InputError
@@ -115,14 +115,14 @@ class Simulator:
         """Return the smallest-id server that can start `request`, or None.
 
         A server can start a request when it has not reached its concurrency
-        limit (at most `cpu_units_per_tick` running requests, so the even CPU
-        split gives every request at least one unit), the request's memory still
-        fits in the server's remaining memory, and the server has not exhausted
-        its per-tick start rate.
+        limit — at most `min(cpu_units_per_tick, rate_limit_per_sec)` running
+        requests (bounded by both the CPU even-split and the rate limit) — the
+        request's memory still fits in remaining memory, and the server has not
+        exhausted its per-tick start rate.
         """
         for server_id in sorted(server_by_id):
             server = server_by_id[server_id]
-            if len(running[server_id]) >= server.cpu_units_per_tick:
+            if len(running[server_id]) >= min(server.cpu_units_per_tick, server.rate_limit_per_sec):
                 continue
             if reserved_mem[server_id] + request.mem_mb > server.mem_mb:
                 continue
@@ -135,7 +135,8 @@ class Simulator:
     def _allocate_cpu(running: list[RunningRequest], cpu_units: int) -> None:
         """Split `cpu_units` evenly across `running` requests, in integer units.
 
-        The engine never starts more than `cpu_units` requests on a server, so
+        The engine never starts more than `min(cpu_units_per_tick, rate_limit_per_sec)`
+        requests on a server, so the running count never exceeds `cpu_units` and
         each running request gets at least one unit. Any indivisible remainder
         is given one extra unit to the earliest-started requests (tie-broken by
         id), so the total allocated equals `cpu_units` exactly.
