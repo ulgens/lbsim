@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-01T01:01:39.976226+00:00",
-  "fingerprint": "e56ad616cf87f60c6c5fb2a486aec5ed5843306d201bbcc0423b80919ece0783",
-  "event_count": 12,
+  "generated_at": "2026-12-01T12:58:26.107408+00:00",
+  "fingerprint": "f8d1b276dd4a1e976b5ee171d97285fb290a8f62050b6a13da5fc2861728f06f",
+  "event_count": 44,
   "summary": {
-    "total_requests": 4,
-    "started": 4,
-    "finished": 4,
-    "dropped": 0
+    "total_requests": 15,
+    "started": 14,
+    "finished": 14,
+    "dropped": 1
   }
 }
