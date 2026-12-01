@@ -5,9 +5,11 @@ Internal simulation state.
 from dataclasses import dataclass
 
 
-@dataclass(frozen=True)
+@dataclass
 class RunningRequest:
-    """A request currently running on a server (fcfs-exclusive: at most one per server)."""
+    """A request currently executing on a server (several may run concurrently)."""
 
     request_id: str
-    finish_t: int
+    start_t: int
+    mem_mb: int
+    remaining_work: int

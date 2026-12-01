@@ -42,10 +42,10 @@
 - After running the simulation, the timeline shows one lane per server, with each request as a bar from its start to finish tick and a visible wait segment from arrival to start.
 - Dropped requests are visible in a dedicated lane.
 - Hovering a bar shows its request id, wait ticks, and execution duration.
-- The timeline renders in both light and dark modes and matches the reference trace (r1/r2 start at t=0, r3 waits until t=2, all finish by t=4).
+- The timeline renders in both light and dark modes and matches the generated (concurrent) trace.
 
 ## Risks / follow-ups
 
 - **Trace size:** the sample is tiny, but a large trace could make the SVG heavy; add horizontal scrolling/zoom or cap the rendered ticks.
-- **Overlapping bars:** the exclusive policy keeps lanes clean; if concurrency is ever enabled, bars in a lane may overlap and need stacking.
+- **Overlapping bars:** with concurrent execution several requests can run on the same server at once, so bars in a lane may overlap; stack bars per server lane (or render sub-lanes) so concurrent requests stay visible.
 - **Dependency choice:** custom SVG avoids a new charting dependency; adopt `@mantine/charts` only if the line/area charts are wanted.

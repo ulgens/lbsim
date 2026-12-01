@@ -24,6 +24,6 @@ Prompts are recorded in `docs/AI Prompts.md`.
 
 ## Corrections made after review
 
-- **Execution model:** initially planned `fcfs-exclusive`, briefly switched to concurrent (even CPU split) following `Instructions.md` §4, then reverted to `fcfs-exclusive` once the provided `validate_run.py` was restored — it enforces `finish = start + ceil(work/cpu)` and forbids overlapping runs (see `03.1`).
+- **Execution model:** `Instructions.md` §4 requires concurrent, even-CPU-split execution. The engine now implements it (a server may run several requests at once, finishing when remaining work ≤ 0), and `validate_run.py` was updated to replay that model instead of the original exclusive check (`finish = start + ceil(work/cpu)`, no overlap) — see `03.1`.
 - **Mantine v9 API:** `useComputedColorScheme` moved from `@mantine/hooks` to `@mantine/core`.
 - **TypeScript 7:** required `vite-env.d.ts` for CSS side-effect imports.
