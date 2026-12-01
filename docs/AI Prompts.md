@@ -58,3 +58,5 @@ Steps:
   * Timeline has single line for each server, make sure it reflects the latest multiple concurrent requests allowed approach.
     * "CPU" under server resource view should show the total busy resource, not "cpu units each"
     * "Rate limit" should show the total number of requests on the related resource and the related tick, not how many started.
+* Add servers with random but sensible resources, validate that the current fcfs approach is executed properly and visualization options works without any issue. Inspect / document what happens in case of a tie between servers.
+  * It seems the current default fcfs approach doesn't respect the concurrency limit, fix it.

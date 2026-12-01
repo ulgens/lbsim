@@ -150,6 +150,11 @@ def _check_concurrent_resources(
             if et == "REQUEST_STARTED" and rid in requests and sid in servers:
                 req = requests[rid]
                 srv = servers[sid]
+                if len(running[sid]) >= srv.cpu_units_per_tick:
+                    add_error(
+                        f"Concurrency limit exceeded on server '{sid}' at tick {tick}: "
+                        f"{len(running[sid])} running >= cpu_units_per_tick {srv.cpu_units_per_tick}"
+                    )
                 if reserved_mem[sid] + req.mem_mb > srv.mem_mb:
                     add_error(
                         f"Memory limit exceeded on server '{sid}' at tick {tick}: "
@@ -182,7 +187,7 @@ def _check_concurrent_resources(
                     )
 
         # CPU allocation at the end of the tick (even split, remainder to earliest-started).
-        for sid, value in servers:
+        for sid, value in servers.items():
             entries = list(running[sid].items())  # (request_id, [start_t, mem_mb, remaining_work])
             if not entries:
                 continue
