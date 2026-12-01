@@ -54,3 +54,18 @@ export interface Config {
   max_ticks: number;
   strategy: string;
 }
+
+export interface TimelineRequest {
+  request_id: string;
+  arrival_t: number;
+  start_t: number | null;
+  finish_t: number | null;
+  server_id: string | null;
+  dropped: boolean;
+}
+
+export interface TimelineData {
+  requests: TimelineRequest[];
+  servers: string[];
+  max_t: number;
+}

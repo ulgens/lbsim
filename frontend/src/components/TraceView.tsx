@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Group, Pagination, Select, Stack, Table, Text, TextInput } from "@mantine/core";
+import { Group, Pagination, Select, Table, Text, TextInput } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 
 import { api, errorMessage } from "../api";
+import { CollapsibleSection } from "./CollapsibleSection";
 import type { RunEvent, RunMeta } from "../types";
 
 interface Props {
@@ -64,11 +65,7 @@ export function TraceView({ latestRun }: Props) {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <Stack gap="xs">
-      <Text fw={600} size="lg">
-        Trace
-      </Text>
-
+    <CollapsibleSection title="Trace">
       {!latestRun ? (
         <Text c="dimmed">Run a simulation to see the event trace.</Text>
       ) : (
@@ -134,6 +131,6 @@ export function TraceView({ latestRun }: Props) {
           <Pagination value={page} onChange={setPage} total={totalPages} />
         </>
       )}
-    </Stack>
+    </CollapsibleSection>
   );
 }
