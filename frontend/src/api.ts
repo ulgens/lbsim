@@ -2,7 +2,9 @@ import type {
   Config,
   EventsPage,
   RequestSpec,
+  RunEvent,
   RunMeta,
+  RunRecord,
   RunResult,
   Server,
 } from "./types";
@@ -53,6 +55,27 @@ export const api = {
   getLatestRun: () => request<RunMeta>("/runs/latest"),
   getEvents: (limit: number, offset: number) =>
     request<EventsPage>(`/runs/latest/events?limit=${limit}&offset=${offset}`),
+  listRuns: () => request<RunRecord[]>("/runs"),
+  getRun: (id: string) => request<RunRecord>(`/runs/${encodeURIComponent(id)}`),
+  getRunEvents: (id: string, limit: number, offset: number) =>
+    request<EventsPage>(`/runs/${encodeURIComponent(id)}/events?limit=${limit}&offset=${offset}`),
+  getRunEventsAll: async (id: string): Promise<RunEvent[]> => {
+    const pageSize = 1000;
+    const all: RunEvent[] = [];
+    let offset = 0;
+    for (;;) {
+      const page = await request<EventsPage>(
+        `/runs/${encodeURIComponent(id)}/events?limit=${pageSize}&offset=${offset}`,
+      );
+      all.push(...page.items);
+      if (all.length >= page.total) return all;
+      offset += pageSize;
+    }
+  },
+  getRunServers: (id: string) => request<Server[]>(`/runs/${encodeURIComponent(id)}/servers`),
+  getRunRequests: (id: string) =>
+    request<RequestSpec[]>(`/runs/${encodeURIComponent(id)}/requests`),
+  runDownloadUrl: (id: string) => `/api/runs/${encodeURIComponent(id)}/download`,
 };
 
 export function errorMessage(error: unknown): string {

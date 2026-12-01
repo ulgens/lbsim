@@ -39,7 +39,16 @@ export interface RunMeta {
   summary: RunSummary;
 }
 
+export interface RunRecord {
+  id: string;
+  generated_at: string;
+  fingerprint: string;
+  event_count: number;
+  summary: RunSummary;
+}
+
 export interface RunResult {
+  id?: string;
   summary: RunSummary;
   event_count: number;
 }
