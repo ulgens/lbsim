@@ -49,3 +49,6 @@ Steps:
     * Server resource view in history details is missing
   * Make sure history page and each history record has its own unique url
     * Use UUID7 as run ID instead of the current timestamp approach
+
+* Create a plan for bonus step "Multiple, interchangeable scheduling strategies"
+  * Check https://www.geeksforgeeks.org/system-design/load-balancing-algorithms/ and plan the strategy options around these known approaches.
