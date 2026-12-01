@@ -35,9 +35,9 @@ def run_engine():
     return Simulator().run(make_servers(), make_requests(), config)
 
 
-def invoke_validator(tmp_path, events):
-    servers = make_servers()
-    requests = make_requests()
+def invoke_validator(tmp_path, events, servers=None, requests=None):
+    servers = servers or make_servers()
+    requests = requests or make_requests()
 
     servers_path = tmp_path / "servers.json"
     servers_path.write_text(json.dumps({"tick_seconds": 1, "servers": [s.model_dump() for s in servers]}))
@@ -75,9 +75,22 @@ def test_validator_accepts_valid_trace(tmp_path):
     assert "RESULT: VALID" in result.stdout
 
 
+def test_validator_accepts_trace_with_idle_ticks(tmp_path):
+    # A single long request creates ticks with no events; the validator must
+    # still allocate CPU on those idle ticks when replaying finish times.
+    servers = [Server(id="s1", cpu_units_per_tick=10, mem_mb=1024, rate_limit_per_sec=2)]
+    requests = [RequestSpec(request_id="r1", t=0, work_units=30, mem_mb=200)]
+    events = Simulator().run(servers, requests, SimConfig(max_ticks=100000))
+
+    result = invoke_validator(tmp_path, events, servers=servers, requests=requests)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "RESULT: VALID" in result.stdout
+
+
 def test_validator_rejects_corrupted_trace(tmp_path):
     events = run_engine()
-    # Shift r3's finish time so it no longer matches start + ceil(work/cpu).
+    # Shift r3's finish earlier so it finishes before its remaining work is depleted.
     corrupted = [
         event.model_copy(update={"t": 5}) if event.event == "REQUEST_FINISHED" and event.request_id == "r3" else event
         for event in events

@@ -52,3 +52,9 @@ Steps:
 
 * Create a plan for bonus step "Multiple, interchangeable scheduling strategies"
   * Check https://www.geeksforgeeks.org/system-design/load-balancing-algorithms/ and plan the strategy options around these known approaches.
+* Does the current implementation comply with "A server may execute multiple requests concurrently, as long as..." part of instructions? If not, document why but also fix it.
+  * Make sure the timeline view reflects server's resource / capacity details.
+  * On timeline, hovering on a element doesn't work anymore - it activates the playhead drag function. Playhead movement should be interacted via the ticks axis and requests should show their tooltips as before.
+  * Timeline has single line for each server, make sure it reflects the latest multiple concurrent requests allowed approach.
+    * "CPU" under server resource view should show the total busy resource, not "cpu units each"
+    * "Rate limit" should show the total number of requests on the related resource and the related tick, not how many started.

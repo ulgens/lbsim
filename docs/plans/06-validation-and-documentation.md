@@ -8,10 +8,10 @@
 
 ## Validation
 
-- `docs/validate_run.py` (provided) replays a `run.jsonl` trace and checks lifecycle correctness, resource constraints (memory + CPU), and per-tick rate limits; it prints a summary (including wait percentiles) and `RESULT: VALID ✅` / `RESULT: INVALID ❌` (exit 0 / 2).
+- `docs/validate_run.py` (provided, adapted) replays a `run.jsonl` trace and checks lifecycle correctness, resource constraints (memory reservation + even-split CPU), and per-tick rate limits; it prints a summary (including wait percentiles) and `RESULT: VALID ✅` / `RESULT: INVALID ❌` (exit 0 / 2).
 - CLI: `python docs/validate_run.py --servers data/servers.json --requests data/requests.csv --run data/run.jsonl`.
 - `backend/tests/test_validator_integration.py` runs the validator against a generated trace (passes) and a deliberately corrupted one (fails).
-- The validator enforces the **exclusive** execution model (see `03.1`): `finish = start + ceil(work/cpu)`, no overlapping runs.
+- The validator replays the **concurrent** even-split execution model (see `03.1`): a server may run several requests at once, splitting CPU evenly, and a request finishes when its remaining work reaches zero.
 
 ## Tests
 
@@ -19,7 +19,7 @@ All run via `uv run pytest` in `backend/` (47 tests), plus `npm run test` in `fr
 
 - `test_health.py`, `test_servers.py`, `test_seed.py` — health, Redis-backed server CRUD, startup seeding.
 - `test_models.py`, `test_loaders.py`, `test_system.py` — models, CSV/config loading, `/config` + `/requests`.
-- `test_engine_determinism.py`, `test_engine_constraints.py` — determinism + exclusive constraint/finish-time checks.
+- `test_engine_determinism.py`, `test_engine_constraints.py` — determinism + concurrent constraint/finish-time checks.
 - `test_runs.py` — run/summary/events/download endpoints.
 - `test_validator_integration.py` — trace validator (pass + fail cases).
 
@@ -38,7 +38,6 @@ All run via `uv run pytest` in `backend/` (47 tests), plus `npm run test` in `fr
 
 ## Risks / follow-ups
 
-- **Concurrency (bonus):** the exclusive policy serializes requests per server; a concurrent, even-CPU-split policy is a documented extension point but would require revisiting the finish-time model and the validator.
 - **Committed generated file:** `data/run.jsonl` is both an example and a runtime artifact; re-generate it after any engine change.
-- **Validator strictness:** the validator requires `tick_seconds == 1` and forbids overlapping runs; keep these documented.
+- **Validator strictness:** the validator requires `tick_seconds == 1`; keep this documented.
 - Keep documentation in sync if endpoints or defaults change.

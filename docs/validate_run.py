@@ -41,10 +41,6 @@ class ValidationIssue:
     msg: str
 
 
-def ceil_div(a: int, b: int) -> int:
-    return (a + b - 1) // b
-
-
 def load_servers(path: Path) -> tuple[int, dict[str, ServerSpec]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     tick_seconds = int(data.get("tick_seconds", 1))
@@ -115,6 +111,89 @@ def parse_run_jsonl(path: Path) -> list[dict]:
     return events
 
 
+def _check_concurrent_resources(
+    servers: dict[str, ServerSpec],
+    requests: dict[str, RequestSpec],
+    events_sorted: list[dict],
+) -> list[ValidationIssue]:
+    """Replay the concurrent even-split model to validate memory, CPU, and finish times.
+
+    Events are already sorted by `(t, event)`, which matches the engine's per-tick
+    phase order (ARRIVED → DROPPED → FINISHED → STARTED); CPU is allocated at the
+    end of each tick. Concurrency is allowed, so there is no overlap restriction —
+    instead we verify the total reserved memory never exceeds a server's capacity
+    and that each request finishes exactly when its remaining work reaches zero.
+    """
+    issues: list[ValidationIssue] = []
+    # server_id -> {request_id: [start_t, mem_mb, remaining_work]}
+    running: dict[str, dict[str, list[int]]] = {sid: {} for sid in servers}
+    reserved_mem = {sid: 0 for sid in servers}
+
+    def add_error(msg: str) -> None:
+        issues.append(ValidationIssue("ERROR", msg))
+
+    i = 0
+    n = len(events_sorted)
+    if n == 0:
+        return issues
+    max_tick = events_sorted[-1]["t"]
+
+    # Replay every tick (including ticks with no events) so CPU is allocated on
+    # idle-looking ticks too — matching the engine, which runs every tick.
+    for tick in range(max_tick + 1):
+        while i < n and events_sorted[i]["t"] == tick:
+            ev = events_sorted[i]
+            et = ev["event"]
+            rid = ev.get("request_id")
+            sid = ev.get("server_id")
+
+            if et == "REQUEST_STARTED" and rid in requests and sid in servers:
+                req = requests[rid]
+                srv = servers[sid]
+                if reserved_mem[sid] + req.mem_mb > srv.mem_mb:
+                    add_error(
+                        f"Memory limit exceeded on server '{sid}' at tick {tick}: "
+                        f"reserved {reserved_mem[sid]} + request '{rid}' {req.mem_mb} > {srv.mem_mb}"
+                    )
+                reserved_mem[sid] += req.mem_mb
+                running[sid][rid] = [tick, req.mem_mb, req.work_units]
+
+            elif et == "REQUEST_FINISHED" and rid in requests and sid in servers:
+                if rid not in running[sid]:
+                    add_error(f"REQUEST_FINISHED for '{rid}' on '{sid}' but it is not running")
+                else:
+                    _start_t, mem_mb, remaining = running[sid][rid]
+                    if remaining > 0:
+                        add_error(
+                            f"Finish time too early for '{rid}' on '{sid}' at tick {tick}: "
+                            f"remaining work {remaining} > 0"
+                        )
+                    del running[sid][rid]
+                    reserved_mem[sid] -= mem_mb
+
+            i += 1
+
+        # Any request whose work was depleted by a previous tick must finish now.
+        for sid in servers:
+            for rid, state in running[sid].items():
+                if state[2] <= 0:
+                    add_error(
+                        f"Request '{rid}' on '{sid}' should have finished at tick {tick} (remaining work {state[2]})"
+                    )
+
+        # CPU allocation at the end of the tick (even split, remainder to earliest-started).
+        for sid, value in servers:
+            entries = list(running[sid].items())  # (request_id, [start_t, mem_mb, remaining_work])
+            if not entries:
+                continue
+            entries.sort(key=lambda kv: (kv[1][0], kv[0]))  # (start_t, request_id)
+            base, remainder = divmod(value.cpu_units_per_tick, len(entries))
+            for k, (_rid, state) in enumerate(entries):
+                state[2] -= base + (1 if k < remainder else 0)
+
+    return issues
+
+
 def validate(
     servers: dict[str, ServerSpec], requests: dict[str, RequestSpec], events: list[dict]
 ) -> tuple[bool, list[ValidationIssue], dict]:
@@ -140,9 +219,6 @@ def validate(
 
     # Rate limiting: starts per server per tick
     starts_per_server_tick: dict[tuple[str, int], int] = {}
-
-    # Single-run per server constraint: ensure no overlap in [start, finish)
-    server_busy_intervals: dict[str, list[tuple[int, int, str]]] = {sid: [] for sid in servers}
 
     def add_error(msg: str) -> None:
         issues.append(ValidationIssue("ERROR", msg))
@@ -245,34 +321,8 @@ def validate(
         if count > limit:
             add_error(f"Rate limit exceeded on server '{sid}' at tick {t}: starts={count} > limit={limit}")
 
-    for rid, (t_start, sid) in started.items():
-        req = requests[rid]
-        srv = servers[sid]
-        runtime = ceil_div(req.work_units, srv.cpu_units_per_tick)
-        expected_finish = t_start + runtime
-        t_finish, _ = finished[rid]
-
-        if t_finish != expected_finish:
-            add_error(
-                f"Finish time mismatch for '{rid}' on '{sid}': "
-                f"got t_finish={t_finish}, expected {expected_finish} "
-                f"(work_units={req.work_units}, cpu_units_per_tick={srv.cpu_units_per_tick})"
-            )
-
-        server_busy_intervals[sid].append((t_start, t_finish, rid))
-
-    # Overlap check per server
-    for sid, intervals in server_busy_intervals.items():
-        intervals.sort(key=lambda x: x[0])
-        for i in range(1, len(intervals)):
-            prev_start, prev_end, prev_rid = intervals[i - 1]
-            cur_start, cur_end, cur_rid = intervals[i]
-            # No overlap allowed in [start, end)
-            if cur_start < prev_end:
-                add_error(
-                    f"Server '{sid}' has overlapping runs: "
-                    f"'{prev_rid}' [{prev_start},{prev_end}) and '{cur_rid}' [{cur_start},{cur_end})"
-                )
+    # Replay the concurrent even-split model to validate memory, CPU, and finish times.
+    issues.extend(_check_concurrent_resources(servers, requests, events_sorted))
 
     total = len(requests)
     started_n = len(started)

@@ -5,15 +5,20 @@ export interface ResourceUsage {
   cpu_units_per_tick: number;
   mem_total_mb: number;
   rate_limit_per_sec: number;
-  busy: boolean;
-  running_request_id: string | null;
+  running_request_ids: string[];
   mem_used_mb: number;
-  starts_this_tick: number;
 }
 
 export interface QueueAssignment {
   rows: Map<string, number>;
   depth: number;
+}
+
+export interface ServerRowAssignment {
+  /** request_id -> row index within its server's lane group. */
+  rows: Map<string, number>;
+  /** server_id -> number of rows needed for that server (min 1). */
+  depthByServer: Map<string, number>;
 }
 
 /**
@@ -39,6 +44,45 @@ export function assignQueueRows(requests: TimelineRequest[]): QueueAssignment {
     }
   }
   return { rows, depth: rowEnds.length };
+}
+
+/**
+ * Assign each started request to a row within its server's lane group so that
+ * concurrent (overlapping) requests on the same server are stacked vertically
+ * instead of drawn on top of each other. Rows are filled greedily (first-fit)
+ * in start order; `depthByServer` is the number of rows each server needs.
+ */
+export function assignServerRows(requests: TimelineRequest[]): ServerRowAssignment {
+  const byServer = new Map<string, TimelineRequest[]>();
+  for (const request of requests) {
+    if (request.server_id === null || request.start_t === null || request.finish_t === null) {
+      continue;
+    }
+    const list = byServer.get(request.server_id) ?? [];
+    list.push(request);
+    byServer.set(request.server_id, list);
+  }
+
+  const rows = new Map<string, number>();
+  const depthByServer = new Map<string, number>();
+
+  for (const [serverId, list] of byServer) {
+    list.sort((a, b) => (a.start_t! - b.start_t!) || a.request_id.localeCompare(b.request_id));
+    const rowEnds: number[] = [];
+    for (const request of list) {
+      const row = rowEnds.findIndex((end) => end <= request.start_t!);
+      if (row === -1) {
+        rows.set(request.request_id, rowEnds.length);
+        rowEnds.push(request.finish_t!);
+      } else {
+        rows.set(request.request_id, row);
+        rowEnds[row] = request.finish_t!;
+      }
+    }
+    depthByServer.set(serverId, Math.max(1, rowEnds.length));
+  }
+
+  return { rows, depthByServer };
 }
 
 /**
@@ -101,9 +145,8 @@ export function buildTimeline(events: RunEvent[]): TimelineData {
 }
 
 /**
- * Compute per-server resource usage at a single tick: whether the server is
- * busy (running a request), how much memory the running request consumes, and
- * how many requests started on it this tick (rate-limit consumption).
+ * Compute per-server resource usage at a single tick: which requests are
+ * running concurrently and how much memory they collectively reserve.
  */
 export function buildResourceUsage(
   timeline: TimelineData,
@@ -111,34 +154,34 @@ export function buildResourceUsage(
   servers: Server[],
   tick: number,
 ): ResourceUsage[] {
-  const running = new Map<string, string>();
+  const running = new Map<string, string[]>();
   const memUsed = new Map<string, number>();
-  const starts = new Map<string, number>();
 
   for (const request of timeline.requests) {
     if (request.server_id === null || request.start_t === null || request.finish_t === null) {
       continue;
     }
     if (request.start_t <= tick && tick < request.finish_t) {
-      running.set(request.server_id, request.request_id);
-      memUsed.set(request.server_id, specs.get(request.request_id)?.mem_mb ?? 0);
-    }
-    if (request.start_t === tick) {
-      starts.set(request.server_id, (starts.get(request.server_id) ?? 0) + 1);
+      const ids = running.get(request.server_id) ?? [];
+      ids.push(request.request_id);
+      running.set(request.server_id, ids);
+      memUsed.set(
+        request.server_id,
+        (memUsed.get(request.server_id) ?? 0) + (specs.get(request.request_id)?.mem_mb ?? 0),
+      );
     }
   }
 
   return servers.map((server) => {
-    const runningRequestId = running.get(server.id) ?? null;
+    const runningIds = running.get(server.id) ?? [];
+    runningIds.sort((a, b) => a.localeCompare(b));
     return {
       server_id: server.id,
       cpu_units_per_tick: server.cpu_units_per_tick,
       mem_total_mb: server.mem_mb,
       rate_limit_per_sec: server.rate_limit_per_sec,
-      busy: runningRequestId !== null,
-      running_request_id: runningRequestId,
-      mem_used_mb: runningRequestId !== null ? (memUsed.get(server.id) ?? 0) : 0,
-      starts_this_tick: starts.get(server.id) ?? 0,
+      running_request_ids: runningIds,
+      mem_used_mb: memUsed.get(server.id) ?? 0,
     };
   });
 }

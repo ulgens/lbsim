@@ -71,10 +71,10 @@ All endpoints are under `/api`:
 
 ## Design decisions
 
-- **Scheduling** — first-come-first-served (`fcfs-exclusive`): each request is placed on the **smallest-id free** eligible server, one request per server at a time.
-- **Execution model** — a server runs **at most one request at a time**; it receives the full `cpu_units_per_tick`, so its duration is `ceil(work_units / cpu_units_per_tick)` ticks.
+- **Scheduling** — first-come-first-served (`fcfs`): each request is placed on the **smallest-id** eligible server (one with enough free memory and rate budget).
+- **Execution model** — a server may run **multiple requests concurrently**; each tick it splits its `cpu_units_per_tick` evenly across its running requests (integer even split, remainder to the earliest-started), and a request finishes when its remaining work reaches zero.
 - **Rate limiting** — enforced as *at most* `rate_limit_per_sec` `REQUEST_STARTED` events per server per tick.
-- **Memory** — reserved for a request's full duration; a request never starts unless its `mem_mb` fits in free memory.
+- **Memory** — reserved for a request's full duration; a request never starts unless the sum of running requests' memory plus its own fits within the server's `mem_mb`.
 - **Determinism** — sorted iteration at every decision point, integer arithmetic only, and no timestamps/randomness in `run.jsonl`. Re-running overwrites the trace atomically and identically.
 - **Persistence** — servers live in Redis with AOF on a named volume, so edits survive restarts; on startup missing servers are seeded idempotently from `data/servers.json`.
 - **Run history** — every run is also written to `data/runs/<uuid7-id>/` (trace + metadata + input snapshot), so past runs survive restarts and are listed on the dashboard's History page with their own timeline, resource view, and trace; the top-level `run.jsonl`/`run_meta.json` still hold only the latest run.
@@ -82,7 +82,7 @@ All endpoints are under `/api`:
 ## Assumptions & trade-offs
 
 - **Tick = 1 second** (per the assignment).
-- **Exclusive execution (`fcfs-exclusive`)** — one request per server at a time, matching the provided `validate_run.py` (which checks `finish = start + ceil(work/cpu)` and forbids overlapping runs) and the sample trace. §4's concurrency is permissive ("may"), so this is compliant; see [`docs/plans/03.1-samples-vs-instructions.md`](docs/plans/03.1-samples-vs-instructions.md).
+- **Concurrent execution (`fcfs`)** — a server may run several requests at once, splitting its CPU evenly (§4 "Execution Model"). The provided `validate_run.py` originally enforced an exclusive model (`finish = start + ceil(work/cpu)`, no overlap), so it has been updated to replay the concurrent even-split model instead; see [`docs/plans/03.1-samples-vs-instructions.md`](docs/plans/03.1-samples-vs-instructions.md).
 - **Unbounded queue** — requests that cannot start immediately are queued (only memory-infeasible requests are dropped), bounded by `MAX_TICKS`.
 - **No request runs on multiple servers simultaneously** — a request is assigned to exactly one server.
 

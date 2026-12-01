@@ -1,5 +1,5 @@
 """
-Deterministic load-balancer simulation engine (fcfs-exclusive policy).
+Deterministic load-balancer simulation engine (FIFO queue + concurrent, even-CPU-split execution).
 """
 
 from app.errors import InputError
@@ -7,12 +7,8 @@ from app.models import RequestSpec, RunEvent, RunSummary, Server, SimConfig
 from app.simulation.models import RunningRequest
 
 
-def _ceil_div(a: int, b: int) -> int:
-    return (a + b - 1) // b
-
-
 class Simulator:
-    """Simulates request scheduling using the fcfs-exclusive policy."""
+    """Simulates request scheduling with a FIFO queue and concurrent execution."""
 
     def run(
         self,
@@ -24,13 +20,14 @@ class Simulator:
         server_by_id = {server.id: server for server in servers}
         max_mem = max((server.mem_mb for server in servers), default=0)
 
-        running: dict[str, RunningRequest] = {}
+        # At most one list per server; each holds the requests currently running there.
+        running: dict[str, list[RunningRequest]] = {server_id: [] for server_id in server_by_id}
         queue: list[RequestSpec] = []
         arrivals = sorted(requests, key=lambda request: (request.t, request.request_id))
         arrival_idx = 0
 
         tick = 0
-        while arrival_idx < len(arrivals) or queue or running:
+        while arrival_idx < len(arrivals) or queue or any(running.values()):
             if tick > config.max_ticks:
                 raise InputError(f"simulation exceeded max_ticks={config.max_ticks}")
 
@@ -49,32 +46,42 @@ class Simulator:
                 else:
                     queue.append(request)
 
-            # 3. Completions (fcfs-exclusive: a running request finishes at finish_t)
+            # 3. Completions — requests whose remaining work hit zero finish now.
             for server_id in sorted(server_by_id):
-                current = running.get(server_id)
-                if current is not None and current.finish_t == tick:
+                finished: list[RunningRequest] = []
+                still: list[RunningRequest] = []
+                for rr in running[server_id]:
+                    (finished if rr.remaining_work <= 0 else still).append(rr)
+                for rr in sorted(finished, key=lambda rr: (rr.start_t, rr.request_id)):
                     events.append(
                         RunEvent(
                             t=tick,
                             event="REQUEST_FINISHED",
-                            request_id=current.request_id,
+                            request_id=rr.request_id,
                             server_id=server_id,
                         )
                     )
-                    del running[server_id]
+                running[server_id] = still
 
-            # 4. Scheduling
+            # 4. Scheduling — start queued requests on servers with free memory + rate budget.
             starts_this_tick: dict[str, int] = {}
+            reserved_mem = {server_id: sum(rr.mem_mb for rr in running[server_id]) for server_id in server_by_id}
             still_queued: list[RequestSpec] = []
             for request in queue:
-                server_id = self._select_server(request, server_by_id, running, starts_this_tick)
+                server_id = self._select_server(request, server_by_id, reserved_mem, starts_this_tick)
                 if server_id is None:
                     still_queued.append(request)
                     continue
-                server = server_by_id[server_id]
-                finish_t = tick + _ceil_div(request.work_units, server.cpu_units_per_tick)
-                running[server_id] = RunningRequest(request_id=request.request_id, finish_t=finish_t)
+                running[server_id].append(
+                    RunningRequest(
+                        request_id=request.request_id,
+                        start_t=tick,
+                        mem_mb=request.mem_mb,
+                        remaining_work=request.work_units,
+                    )
+                )
                 starts_this_tick[server_id] = starts_this_tick.get(server_id, 0) + 1
+                reserved_mem[server_id] += request.mem_mb
                 events.append(
                     RunEvent(
                         t=tick,
@@ -85,6 +92,10 @@ class Simulator:
                 )
             queue = still_queued
 
+            # 5. CPU allocation — each server splits its cpu evenly across its running requests.
+            for server_id in sorted(server_by_id):
+                self._allocate_cpu(running[server_id], server_by_id[server_id].cpu_units_per_tick)
+
             tick += 1
 
         return events
@@ -93,20 +104,39 @@ class Simulator:
     def _select_server(
         request: RequestSpec,
         server_by_id: dict[str, Server],
-        running: dict[str, RunningRequest],
+        reserved_mem: dict[str, int],
         starts_this_tick: dict[str, int],
     ) -> str | None:
-        """Return the smallest-id free server that can start `request`, or None."""
+        """Return the smallest-id server that can start `request`, or None.
+
+        A server can start a request when the request's memory still fits in the
+        server's *remaining* memory (reserved for the full duration) and the
+        server hasn't exhausted its per-tick start rate.
+        """
         for server_id in sorted(server_by_id):
             server = server_by_id[server_id]
-            if server_id in running:
-                continue
-            if request.mem_mb > server.mem_mb:
+            if reserved_mem[server_id] + request.mem_mb > server.mem_mb:
                 continue
             if starts_this_tick.get(server_id, 0) >= server.rate_limit_per_sec:
                 continue
             return server_id
         return None
+
+    @staticmethod
+    def _allocate_cpu(running: list[RunningRequest], cpu_units: int) -> None:
+        """Split `cpu_units` evenly across `running` requests, in integer units.
+
+        Each request gets `cpu_units // n`; any indivisible remainder is given
+        one extra unit to the earliest-started requests (tie-broken by id), so
+        the total allocated equals `cpu_units` exactly.
+        """
+        n = len(running)
+        if n == 0:
+            return
+        running.sort(key=lambda rr: (rr.start_t, rr.request_id))
+        base, remainder = divmod(cpu_units, n)
+        for i, rr in enumerate(running):
+            rr.remaining_work -= base + (1 if i < remainder else 0)
 
 
 def summarize(events: list[RunEvent]) -> RunSummary:

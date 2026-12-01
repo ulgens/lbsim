@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Stack, Text, useComputedColorScheme } from "@mantine/core";
 
-import { assignQueueRows, buildResourceUsage, buildTimeline } from "../timeline";
+import { assignQueueRows, assignServerRows, buildResourceUsage, buildTimeline } from "../timeline";
 import { ResourcesPanel } from "./ResourcesPanel";
 import type { RequestSpec, RunEvent, Server } from "../types";
 
@@ -48,6 +48,7 @@ export function TimelineChart({ events, specs = [], servers = [] }: Props) {
 
   const timeline = useMemo(() => buildTimeline(events), [events]);
   const queue = useMemo(() => assignQueueRows(timeline.requests), [timeline.requests]);
+  const serverRows = useMemo(() => assignServerRows(timeline.requests), [timeline.requests]);
   const specByRequest = useMemo(
     () => new Map(specs.map((spec) => [spec.request_id, spec])),
     [specs],
@@ -61,13 +62,22 @@ export function TimelineChart({ events, specs = [], servers = [] }: Props) {
   const textColor = dark ? "#ced4da" : "#495057";
   const mutedText = dark ? "#868e96" : "#adb5bd";
 
-  // Layout: the shared queue lane (one row per concurrent waiter), then one
-  // "active" lane per server, then the dropped lane.
+  // Layout: the shared queue lane (one row per concurrent waiter), then, per
+  // server, a group of rows (one row per concurrent execution), then dropped.
   const queueDepth = Math.max(1, queue.depth);
   const serverStart = MARGIN_TOP + queueDepth * LANE_HEIGHT;
   const queueRowY = (row: number) => MARGIN_TOP + row * LANE_HEIGHT;
-  const serverLaneY = (index: number) => serverStart + index * LANE_HEIGHT;
-  const droppedLaneY = serverStart + timeline.servers.length * LANE_HEIGHT;
+
+  // Compute each server group's top Y and depth (rows for concurrent requests).
+  const serverGroupTop = new Map<string, number>();
+  let serverCursor = serverStart;
+  for (const serverId of timeline.servers) {
+    serverGroupTop.set(serverId, serverCursor);
+    serverCursor += (serverRows.depthByServer.get(serverId) ?? 1) * LANE_HEIGHT;
+  }
+  const serverRowY = (serverId: string, row: number) =>
+    (serverGroupTop.get(serverId) ?? serverStart) + row * LANE_HEIGHT;
+  const droppedLaneY = serverCursor;
 
   const width = MARGIN_LEFT + (timeline.max_t + 1) * TICK_WIDTH + MARGIN_RIGHT;
   const height = droppedLaneY + LANE_HEIGHT + MARGIN_RIGHT;
@@ -148,15 +158,25 @@ export function TimelineChart({ events, specs = [], servers = [] }: Props) {
         </text>
         <line x1={MARGIN_LEFT} y1={serverStart} x2={width - MARGIN_RIGHT} y2={serverStart} stroke={gridColor} strokeWidth={1} />
 
-        {/* Server active lanes */}
-        {timeline.servers.map((serverId, index) => {
-          const y = serverLaneY(index);
+        {/* Server active lane groups (one row per concurrent request) */}
+        {timeline.servers.map((serverId) => {
+          const groupTop = serverGroupTop.get(serverId) ?? serverStart;
+          const depth = serverRows.depthByServer.get(serverId) ?? 1;
+          const groupHeight = depth * LANE_HEIGHT;
+          const labelY = groupTop + groupHeight / 2 + 4;
           return (
             <g key={serverId}>
-              <text x={MARGIN_LEFT - 8} y={y + BAR_HEIGHT / 2 + 4} fontSize={12} fontWeight={600} fill={textColor} textAnchor="end">
+              <text x={MARGIN_LEFT - 8} y={labelY} fontSize={12} fontWeight={600} fill={textColor} textAnchor="end">
                 {serverId}
               </text>
-              <line x1={MARGIN_LEFT} y1={y + LANE_HEIGHT} x2={width - MARGIN_RIGHT} y2={y + LANE_HEIGHT} stroke={gridColor} strokeWidth={1} />
+              <line
+                x1={MARGIN_LEFT}
+                y1={groupTop + groupHeight}
+                x2={width - MARGIN_RIGHT}
+                y2={groupTop + groupHeight}
+                stroke={gridColor}
+                strokeWidth={1}
+              />
             </g>
           );
         })}
@@ -198,8 +218,7 @@ export function TimelineChart({ events, specs = [], servers = [] }: Props) {
           const waitWidth = startX - arrivalX;
           const barWidth = finishX - startX;
 
-          const serverIndex = timeline.servers.indexOf(request.server_id);
-          const activeY = serverLaneY(serverIndex);
+          const activeY = serverRowY(request.server_id, serverRows.rows.get(request.request_id) ?? 0);
 
           return (
             <g key={request.request_id}>

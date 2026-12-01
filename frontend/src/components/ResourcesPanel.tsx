@@ -25,6 +25,10 @@ export function ResourcesPanel({ tick, usage }: Props) {
         </Table.Thead>
         <Table.Tbody>
           {usage.map((server) => {
+            const running = server.running_request_ids.length;
+            // The engine allocates the full cpu_units_per_tick whenever at least
+            // one request runs (even split), so the busy total is all-or-nothing.
+            const cpuUsed = running > 0 ? server.cpu_units_per_tick : 0;
             const memPercent =
               server.mem_total_mb > 0
                 ? Math.min(100, Math.round((server.mem_used_mb / server.mem_total_mb) * 100))
@@ -32,17 +36,31 @@ export function ResourcesPanel({ tick, usage }: Props) {
 
             return (
               <Table.Tr key={server.server_id}>
-                <Table.Td>{server.server_id}</Table.Td>
                 <Table.Td>
-                  {server.busy ? (
-                    <Badge color="green" variant="light">
-                      Busy · {server.running_request_id}
-                    </Badge>
-                  ) : (
-                    <Badge color="gray" variant="light">
-                      Idle
-                    </Badge>
-                  )}
+                  <Text size="sm" fw={600}>
+                    {server.server_id}
+                  </Text>
+                </Table.Td>
+                <Table.Td>
+                  <Stack gap={2}>
+                    {running === 0 ? (
+                      <Badge color="gray" variant="light">
+                        Idle
+                      </Badge>
+                    ) : (
+                      <Badge color="green" variant="light">
+                        {running} running
+                      </Badge>
+                    )}
+                    <Text size="xs">
+                      {cpuUsed} / {server.cpu_units_per_tick} cpu units
+                    </Text>
+                    {running > 0 && (
+                      <Text size="xs" c="dimmed">
+                        {server.running_request_ids.join(", ")}
+                      </Text>
+                    )}
+                  </Stack>
                 </Table.Td>
                 <Table.Td>
                   <Stack gap={2}>
@@ -53,7 +71,9 @@ export function ResourcesPanel({ tick, usage }: Props) {
                   </Stack>
                 </Table.Td>
                 <Table.Td>
-                  {server.starts_this_tick} / {server.rate_limit_per_sec} starts
+                  <Text size="xs">
+                    {running} / {server.rate_limit_per_sec} requests
+                  </Text>
                 </Table.Td>
               </Table.Tr>
             );

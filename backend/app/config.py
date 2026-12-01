@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     runs_dir: str = "runs"
     tick_seconds: int = 1
     max_ticks: int = 100000
-    strategy: Strategy = "fcfs-exclusive"
+    strategy: Strategy = "fcfs"
 
     @property
     def servers_path(self) -> Path:

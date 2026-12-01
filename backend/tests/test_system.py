@@ -32,7 +32,7 @@ async def test_get_config(client, settings):
     body = response.json()
     assert body["tick_seconds"] == 1
     assert body["max_ticks"] == 100000
-    assert body["strategy"] == "fcfs-exclusive"
+    assert body["strategy"] == "fcfs"
 
 
 @pytest.mark.anyio

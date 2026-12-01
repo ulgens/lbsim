@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assignQueueRows, buildResourceUsage, buildTimeline } from "./timeline";
+import { assignQueueRows, assignServerRows, buildResourceUsage, buildTimeline } from "./timeline";
 import type { RequestSpec, RunEvent, Server, TimelineRequest } from "./types";
 
 describe("buildTimeline", () => {
@@ -105,6 +105,50 @@ describe("assignQueueRows", () => {
   });
 });
 
+describe("assignServerRows", () => {
+  const exec = (
+    request_id: string,
+    server_id: string,
+    start_t: number,
+    finish_t: number,
+  ): TimelineRequest => ({
+    request_id,
+    arrival_t: start_t,
+    start_t,
+    finish_t,
+    server_id,
+    dropped: false,
+  });
+
+  it("stacks concurrent requests on the same server into separate rows", () => {
+    const rows = assignServerRows([exec("r1", "s1", 0, 3), exec("r2", "s1", 1, 2)]);
+
+    expect(rows.rows.get("r1")).toBe(0);
+    expect(rows.rows.get("r2")).toBe(1);
+    expect(rows.depthByServer.get("s1")).toBe(2);
+  });
+
+  it("reuses a row for non-overlapping requests", () => {
+    const rows = assignServerRows([exec("r1", "s1", 0, 2), exec("r2", "s1", 2, 4)]);
+
+    expect(rows.rows.get("r1")).toBe(0);
+    expect(rows.rows.get("r2")).toBe(0);
+    expect(rows.depthByServer.get("s1")).toBe(1);
+  });
+
+  it("tracks depth independently per server", () => {
+    const rows = assignServerRows([
+      exec("r1", "s1", 0, 3),
+      exec("r2", "s1", 1, 2),
+      exec("r3", "s2", 0, 2),
+    ]);
+
+    expect(rows.depthByServer.get("s1")).toBe(2);
+    expect(rows.depthByServer.get("s2")).toBe(1);
+    expect(rows.rows.get("r3")).toBe(0);
+  });
+});
+
 describe("buildResourceUsage", () => {
   const servers: Server[] = [
     { id: "s1", cpu_units_per_tick: 10, mem_mb: 200, rate_limit_per_sec: 2 },
@@ -131,23 +175,25 @@ describe("buildResourceUsage", () => {
     expect(usage).toHaveLength(2);
     expect(usage[0]).toMatchObject({
       server_id: "s1",
-      busy: true,
-      running_request_id: "r1",
+      running_request_ids: ["r1"],
       mem_used_mb: 150,
-      starts_this_tick: 0,
     });
-    expect(usage[1]).toMatchObject({ server_id: "s2", busy: false, mem_used_mb: 0 });
+    expect(usage[1]).toMatchObject({ server_id: "s2", running_request_ids: [], mem_used_mb: 0 });
   });
 
-  it("counts starts in the selected tick", () => {
+  it("sums memory across concurrent requests on the same server", () => {
     const timeline = buildTimelineFor([
-      { request_id: "r1", arrival_t: 0, start_t: 1, finish_t: 2, server_id: "s1", dropped: false },
-      { request_id: "r2", arrival_t: 0, start_t: 1, finish_t: 2, server_id: "s1", dropped: false },
+      { request_id: "r1", arrival_t: 0, start_t: 0, finish_t: 3, server_id: "s1", dropped: false },
+      { request_id: "r2", arrival_t: 0, start_t: 1, finish_t: 3, server_id: "s1", dropped: false },
     ]);
 
-    const usage = buildResourceUsage(timeline, specs, servers, 1);
+    const usage = buildResourceUsage(timeline, specs, servers, 2);
 
-    expect(usage[0].starts_this_tick).toBe(2);
+    expect(usage[0]).toMatchObject({
+      server_id: "s1",
+      running_request_ids: ["r1", "r2"],
+      mem_used_mb: 150 + 80,
+    });
   });
 
   it("shows idle servers before any request starts", () => {
@@ -157,7 +203,7 @@ describe("buildResourceUsage", () => {
 
     const usage = buildResourceUsage(timeline, specs, servers, 1);
 
-    expect(usage[0]).toMatchObject({ busy: false, mem_used_mb: 0 });
-    expect(usage[1]).toMatchObject({ busy: false });
+    expect(usage[0]).toMatchObject({ running_request_ids: [], mem_used_mb: 0 });
+    expect(usage[1]).toMatchObject({ running_request_ids: [] });
   });
 });
