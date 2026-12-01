@@ -4,6 +4,8 @@ FastAPI backend for the deterministic load balancer simulation.
 
 ## Development
 
+Copy .env.example to .env and edit it if necessary.
+
 ```bash
 # With Just
 just build

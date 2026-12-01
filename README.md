@@ -18,6 +18,8 @@ A **deterministic load-balancer simulator** that distributes incoming requests a
 
 ## Quick start (Docker only)
 
+Copy .env.example to .env and edit it if necessary.
+
 ```bash
 docker compose up --build
 ```
