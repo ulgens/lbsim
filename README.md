@@ -72,7 +72,7 @@ All endpoints are under `/api`:
 ## Design decisions
 
 - **Scheduling** — first-come-first-served (`fcfs`): each request is placed on the **smallest-id** eligible server. When several servers are equally eligible (a tie), the smallest `id` wins — a stable, documented tie-break.
-- **Execution model** — a server may run **multiple requests concurrently**, bounded by a **concurrency limit of `cpu_units_per_tick`** so the even CPU split always gives every running request at least one unit. Each tick it splits its `cpu_units_per_tick` evenly across its running requests (integer even split, remainder to the earliest-started), and a request finishes when its remaining work reaches zero.
+- **Execution model** — a server may run **multiple requests concurrently**, bounded by a **concurrency limit of `min(cpu_units_per_tick, rate_limit_per_sec)`** so the even CPU split always gives every running request at least one unit and the rate limit caps simultaneous load. Each tick it splits its `cpu_units_per_tick` evenly across its running requests (integer even split, remainder to the earliest-started), and a request finishes when its remaining work reaches zero.
 - **Rate limiting** — enforced as *at most* `rate_limit_per_sec` `REQUEST_STARTED` events per server per tick.
 - **Memory** — reserved for a request's full duration; a request never starts unless the sum of running requests' memory plus its own fits within the server's `mem_mb`.
 - **Determinism** — sorted iteration at every decision point, integer arithmetic only, and no timestamps/randomness in `run.jsonl`. Re-running overwrites the trace atomically and identically.
